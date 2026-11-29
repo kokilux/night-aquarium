@@ -9,7 +9,10 @@ async function freePort(){const s=net.createServer();await new Promise(r=>s.list
 async function serve(data){const port=await freePort(),child=spawn(process.execPath,['preview-server.mjs'],{cwd:path.resolve(__dirname,'../..'),env:{...process.env,HOST:'127.0.0.1',PORT:String(port),YORU_PREVIEW_DATA_DIR:data,YORU_PREVIEW_BACKUP:'1',YORU_PREVIEW_TOKEN:token},stdio:['ignore','pipe','pipe']});let log='';child.stdout.on('data',d=>log+=d);child.stderr.on('data',d=>log+=d);await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('server did not start: '+log)),8000);child.stdout.on('data',d=>{if(String(d).includes('listening')){clearTimeout(timer);resolve();}});child.on('exit',c=>{clearTimeout(timer);reject(Error('server exited '+c+' '+log));});});return {port,child,url:`http://127.0.0.1:${port}/`};}
 async function stop(s){if(!s||s.child.exitCode!==null)return;await new Promise(resolve=>{s.child.once('exit',resolve);s.child.kill('SIGTERM');});}
 async function current(url){const r=await fetch(new URL('__yoru/preview-save',url),{headers:authHeaders});assert.equal(r.status,200);return r.json();}
-async function waitSynced(page,min=1){await page.waitForFunction(min=>{const s=window.__game?.getBackupInfo();return s?.status==='ready'&&s.revision>=min&&!s.dirty;},min,{timeout:30000});}
+async function waitSynced(page,min=1){
+ try{await page.waitForFunction(min=>{const s=window.__game?.getBackupInfo();return s?.status==='ready'&&s.revision>=min&&!s.dirty;},min,{timeout:30000});}
+ catch(error){const info=await page.evaluate(()=>window.__game?.getBackupInfo()).catch(()=>null);throw new Error(`Preview backup did not synchronize: ${JSON.stringify(info)}`,{cause:error});}
+}
 (async()=>{
  const E=await import('../../engine.js'),L=await import('../../decor-layout.js'),now=Date.now(),data=fs.mkdtempSync(path.join(os.tmpdir(),'yoru-persist-test-'));
  let server=await serve(data),browser;
@@ -20,8 +23,21 @@ async function waitSynced(page,min=1){await page.waitForFunction(min=>{const s=w
   let ctx=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'allow',acceptDownloads:true}),page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(({key,value,origin})=>{if(location.origin===origin&&!sessionStorage.getItem('persist-seed')){localStorage.setItem(key,JSON.stringify(value));sessionStorage.setItem('persist-seed','1');}},{key:E.SAVE_KEY,value:old,origin:new URL(originA).origin});
   await page.goto(authorize(originA));await waitSynced(page);assert.equal(new URL(page.url()).hash,'');assert.equal(await page.evaluate(()=>document.cookie.includes('yoru_preview_session')),false);let stored=await current(originA);assert.equal(stored.state.fish_instances[0].uid,old.fish_instances[0].uid);assert.equal(stored.state.fish_instances[0].nickname,'最初の子');assert.deepEqual(stored.state.exploration.active,old.exploration.active);
-  await page.reload();await waitSynced(page);assert.equal(new URL(page.url()).hash,'','HttpOnly session survives reload without a URL token');
-  await page.locator('[data-action=start]').click();await page.locator('[data-screen=dex].nav-item').click();await page.locator('.dex-cell[data-id="real_170"]').click();await page.locator(`[data-action=fish][data-uid="${old.fish_instances[0].uid}"]`).click();await page.locator('#nickname-input').fill('保存した子');await page.locator('[data-action=rename]').click();await waitSynced(page,2);
+  for(let reload=0;reload<4;reload++){await page.reload();await waitSynced(page);assert.equal(new URL(page.url()).hash,'','HttpOnly session survives reload without a URL token');}
+  await page.locator('[data-action=start]').click();await page.locator('[data-screen=dex].nav-item').click();await page.locator('.dex-cell[data-id="real_170"]').click();await page.locator(`[data-action=fish][data-uid="${old.fish_instances[0].uid}"]`).click();await page.locator('#nickname-input').fill('保存した子');await waitSynced(page);
+  // Commit the real HTTP write but deliberately withhold its acknowledgment.
+  // Reload must recognize its own receipt, not silently overwrite another save
+  // and not require a manual conflict choice for this client's completed write.
+  let releaseAck,holdAck=true,committedWrite;const committed=new Promise(resolve=>{committedWrite=resolve;});
+  await page.route('**/__yoru/preview-save',async route=>{
+   const request=route.request(),body=request.method()==='POST'?request.postDataJSON():null;
+   if(holdAck&&body?.state?.fish_instances?.[0]?.nickname==='保存した子'){
+    holdAck=false;const response=await route.fetch(),ack=await response.json(),waitForRelease=new Promise(resolve=>{releaseAck=resolve;});committedWrite(ack.revision);await waitForRelease;await route.fulfill({response}).catch(()=>{});
+   }else await route.continue();
+  });
+  await page.locator('[data-action=rename]').click();const committedRevision=await committed;
+  try{await page.reload();}finally{releaseAck?.();}
+  await waitSynced(page,committedRevision);await page.unroute('**/__yoru/preview-save');assert.equal((await page.evaluate(()=>window.__game.getState())).fish_instances[0].nickname,'保存した子');
   stored=await current(originA);assert.equal(stored.state.fish_instances[0].nickname,'保存した子');assert.deepEqual(stored.state.tank.layouts,old.tank.layouts);assert.deepEqual(stored.state.dex.discovered,old.dex.discovered);
   const cacheUrls=await page.evaluate(async()=>{const out=[];for(const key of await caches.keys())for(const req of await (await caches.open(key)).keys())out.push(req.url);return out;});assert.ok(!cacheUrls.some(x=>x.includes('/__yoru/')),'backup API must never be cached');
   await ctx.close();await delay(500);await stop(server);

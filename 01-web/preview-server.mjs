@@ -15,6 +15,8 @@ const files=new Map([
  ['/assets/icon-192.png','assets/icon-192.png'],['/assets/icon-512.png','assets/icon-512.png']
 ]);
 const types={'.js':'text/javascript; charset=utf-8','.html':'text/html; charset=utf-8','.png':'image/png','.webmanifest':'application/manifest+json; charset=utf-8'};
+// Optional UUID receipt: old records remain readable; this never authenticates.
+const validWriteId=value=>typeof value==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value);
 const equal=(a,b)=>typeof a==='string'&&Buffer.byteLength(a)===Buffer.byteLength(b)&&timingSafeEqual(Buffer.from(a),Buffer.from(b));
 
 export function createPreviewServer({root=ROOT,dataDir=path.join(ROOT,'preview-data'),backupEnabled=false,token,allowedHosts=[]}={}){
@@ -41,8 +43,8 @@ export function createPreviewServer({root=ROOT,dataDir=path.join(ROOT,'preview-d
  function readRecord(){
   let raw;try{raw=fs.readFileSync(save,'utf8');}catch(error){if(error.code==='ENOENT')return null;throw error;}
   const record=JSON.parse(raw),checked=prepareImport(record?.state);
-  if(!Number.isSafeInteger(record?.revision)||record.revision<1||!Number.isFinite(record.savedAt)||!checked.ok)throw Error('Protected unreadable preview backup');
-  return {revision:record.revision,savedAt:record.savedAt,state:checked.state};
+  if(!Number.isSafeInteger(record?.revision)||record.revision<1||!Number.isFinite(record.savedAt)||!checked.ok||(record.writeId!==undefined&&!validWriteId(record.writeId)))throw Error('Protected unreadable preview backup');
+  return {revision:record.revision,savedAt:record.savedAt,state:checked.state,...(record.writeId?{writeId:record.writeId}:{})};
  }
  function atomicWrite(file,text){
   fs.mkdirSync(dataDir,{recursive:true,mode:0o700});
@@ -55,14 +57,15 @@ export function createPreviewServer({root=ROOT,dataDir=path.join(ROOT,'preview-d
   // POST reads also bypass old workers that cached every GET.
   if(body?.op==='read'){try{const record=readRecord();return send(res,200,record?{exists:true,...record}:{exists:false,revision:0});}catch{return send(res,503,{error:'protected-backup'});}}
   if(!body||!Number.isSafeInteger(body.baseRevision)||body.baseRevision<0)return send(res,400,{error:'invalid-revision'});
+  if(body.writeId!==undefined&&!validWriteId(body.writeId))return send(res,400,{error:'invalid-write-id'});
   const checked=prepareImport(body.state);if(!checked.ok)return send(res,400,{error:'invalid-save'});
   let current;try{current=readRecord();}catch{return send(res,503,{error:'protected-backup'});}
   const revision=current?.revision||0;
   if(body.baseRevision!==revision)return send(res,409,{exists:!!current,...(current||{revision:0})});
-  const next={revision:revision+1,savedAt:Date.now(),state:checked.state};
+  const next={revision:revision+1,savedAt:Date.now(),state:checked.state,...(body.writeId?{writeId:body.writeId}:{})};
   try{if(current)atomicWrite(previous,JSON.stringify(current));atomicWrite(save,JSON.stringify(next));}
   catch(error){console.error('Preview save failed:',error.message);return send(res,503,{error:'write-failed'});}
-  return send(res,200,{exists:true,revision:next.revision,savedAt:next.savedAt});
+  return send(res,200,{exists:true,revision:next.revision,savedAt:next.savedAt,...(next.writeId?{writeId:next.writeId}:{})});
  }
  return http.createServer((req,res)=>{
   if(!hostAllowed(req.headers.host))return send(res,403,{error:'host'});

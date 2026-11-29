@@ -36,4 +36,4 @@ npm start
 
 ## 自動テスト
 
-`npm test` の `preview-server.test.mjs` は、一時ディレクトリだけで既定無効・未認証拒否・セッションCookie・Host/Origin・破損ファイルの保持・不正URLを検証します。`npm run test:backup` はChromiumで認証、再読み込み、復元、競合、書き込み保護を検証します。どちらも実際の `preview-data/` を使用しません。
+`npm test` の `preview-server.test.mjs` と `preview-backup.test.mjs` は、一時ディレクトリ／合成状態だけで既定無効・未認証拒否・セッションCookie・Host/Origin・破損ファイルの保持・不正URL・保存応答消失後の再接続・別リビジョンの競合を検証します。`npm run test:backup` はChromiumで認証、連続再読み込み、実HTTPの保存応答を保留したままの再読み込み、復元、競合、書き込み保護を検証します。どちらも実際の `preview-data/` を使用しません。

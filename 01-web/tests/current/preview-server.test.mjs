@@ -54,6 +54,20 @@ test('opt-in backup requires a strong token, authentication and same-origin CSRF
  assert.equal(await readFile(path.join(dataDir,'current.json'),'utf8'),corrupt);
 });
 
+test('optional write receipts round-trip without replacing authentication or CAS protection',async t=>{
+ const token=randomBytes(32).toString('hex'),headers={...csrf,Authorization:`Bearer ${token}`,'Content-Type':'application/json'};
+ const {request,dataDir}=await serverFor(t,{backupEnabled:true,token}),state=createInitial(1_700_000_000_000);
+ const write=body=>request('/__yoru/preview-save',{method:'POST',headers,body:JSON.stringify(body)});
+ assert.equal((await write({baseRevision:0,state})).status,200,'old clients need no receipt');
+ assert.equal((await(await request('/__yoru/preview-save',{headers})).json()).writeId,undefined);
+ const writeId='17b6cc5a-3a91-49f6-8fc6-7f40f08b627b',ack=await write({baseRevision:1,state,writeId});assert.equal(ack.status,200);assert.equal((await ack.json()).writeId,writeId);
+ assert.equal((await(await request('/__yoru/preview-save',{headers})).json()).writeId,writeId);const bytes=await readFile(path.join(dataDir,'current.json'),'utf8');
+ assert.equal((await write({baseRevision:1,state,writeId})).status,409,'a matching receipt does not bypass compare-and-swap');
+ assert.equal((await request('/__yoru/preview-save',{method:'POST',headers:{...csrf,'Content-Type':'application/json'},body:JSON.stringify({baseRevision:2,state,writeId})})).status,401,'a receipt is not authentication');
+ for(const invalid of [null,{},'bad','x'.repeat(500)])assert.equal((await write({baseRevision:2,state,writeId:invalid})).status,400);
+ assert.equal(await readFile(path.join(dataDir,'current.json'),'utf8'),bytes);
+});
+
 test('explicit preview hosts work and malformed request targets cannot terminate the server',async t=>{
  const {request,raw,url}=await serverFor(t,{allowedHosts:['preview.test','*.e2b.app']});
  for(const host of ['preview.test','3000-workspace.e2b.app'])assert.equal((await raw('/',{headers:{Host:host}})).status,200);

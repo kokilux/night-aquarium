@@ -2,6 +2,7 @@
 // prepared on a clone, never on the live state. No network or cloud is involved.
 import * as E from './engine.js';
 import {IS_RELEASE,normalSaveIssue} from './app-profile.js';
+import {MAX_PENDING_EVENTS,PENDING_SUMMARY_TYPES} from './pending-events.js';
 import {BY_ID,ROOMS,DESTINATIONS,parseTankId} from './catalog.js';
 import {FOOD_BY_ID} from './care-profiles.js';
 import {validExplorationSpot} from './exploration-spots.js';
@@ -64,6 +65,11 @@ function validFish(f){
  }
  return true;
 }
+function validPending(p){
+ if(!object(p)||!text(p.type,60))return false;
+ if(p.type==='summary')return object(p.counts)&&Object.keys(p.counts).length>0&&Object.entries(p.counts).every(([key,n])=>PENDING_SUMMARY_TYPES.includes(key)&&integer(n,1,Number.MAX_SAFE_INTEGER));
+ return optional(p.spot,x=>destinationIds.has(p.destination)&&validExplorationSpot(p.destination,x))&&optional(p.threshold,x=>integer(x,0,300))&&optional(p.result,x=>object(x)&&optional(x.id,safeId)&&optional(x.uid,safeId)&&optional(x.type,y=>text(y,60)));
+}
 function validState(s){
  if(!E.validSave(s)||!integer(s.next_fish_id)||!integer(s.materials)||!bool(s.started)||!optional(s.last_seen,stamp))return false;
  if(!listOf(s.fish_instances,validFish,MAX_SAVED_INSTANCES)||new Set(s.fish_instances.map(f=>f.uid)).size!==s.fish_instances.length)return false;
@@ -87,7 +93,7 @@ function validState(s){
  if(!object(s.tutorial)||['explore','discover','pet'].some(k=>!bool(s.tutorial[k])))return false;
  if(!object(s.breeding)||!bool(s.breeding.partnerGiftUsed)||!object(s.breeding.timers))return false;
  if(Object.entries(s.breeding.timers).some(([key,t])=>!text(key,500)||!object(t)||!safeId(t.male)||!safeId(t.female)||!stamp(t.next_at)||!finite(t.interval,1)||!bool(t.demo)||!optional(t.last_result,x=>x===null||['birth','rest','hungry','full','tank_full'].includes(x))))return false;
- if(!listOf(s.pending,p=>object(p)&&text(p.type,60)&&optional(p.spot,x=>destinationIds.has(p.destination)&&validExplorationSpot(p.destination,x))&&optional(p.threshold,x=>integer(x,0,300))&&optional(p.result,x=>object(x)&&optional(x.id,safeId)&&optional(x.uid,safeId)&&optional(x.type,y=>text(y,60))),500))return false;
+ if(!listOf(s.pending,validPending,MAX_PENDING_EVENTS))return false;
  if(!listOf(s.events,x=>object(x),1000))return false;
  if(s.previous!==undefined&&(!object(s.previous)||!optional(s.previous.notice,bool)||!optional(s.previous.original,object)))return false;
  if(s.legacy!==undefined){const l=s.legacy;if(!object(l)||!optional(l.notice,bool)||!optional(l.original,object)||!optional(l.originalDiscovered,x=>integer(x))||!optional(l.officialMatched,x=>integer(x))||!optional(l.legacyInstances,x=>integer(x)))return false;}
@@ -105,6 +111,7 @@ export function prepareImport(input,now=Date.now()){
   // normalizeSave is intentionally forgiving for old local saves. For an
   // untrusted file do not silently discard malformed collections instead.
   if(!optional(raw.pending,Array.isArray)||!optional(raw.events,Array.isArray)||!optional(raw.dex.stages_recorded,object)||!optional(raw.dex.synergies,Array.isArray)||!optional(raw.dex.moments,Array.isArray)||!optional(raw.dex.awards,Array.isArray))return {ok:false,reason:'format'};
+  if(raw.pending&&(raw.pending.length>10_000||!raw.pending.every(validPending)))return {ok:false,reason:'format'};
   if(raw.tank&&(!optional(raw.tank.decor,Array.isArray)||!optional(raw.tank.inventory,Array.isArray)||!optional(raw.tank.quantities,object)||!optional(raw.tank.layouts,object)))return {ok:false,reason:'format'};
   if(!optional(raw.welcome_back,x=>x===null||object(x)))return {ok:false,reason:'format'};
   if(raw.daily&&!optional(raw.daily.fed_by_tank,object))return {ok:false,reason:'format'};

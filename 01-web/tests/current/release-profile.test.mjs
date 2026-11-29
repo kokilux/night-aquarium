@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import * as DemoEngine from '../../engine.js';
-import {CATALOG,ROOMS,idOfScientific,DESTINATIONS} from '../../catalog.js';
+import {CATALOG,ROOMS,idOfScientific,DESTINATIONS,compatibleRooms} from '../../catalog.js';
 
 const temporary=await mkdtemp(path.join(os.tmpdir(),'yoru-normal-unit-'));
 after(()=>rm(temporary,{recursive:true,force:true}));
@@ -61,4 +61,17 @@ test('manual transfer and one-deep recovery preserve both normal games without n
 });
 test('normal breeding uses the full interval and cannot be skipped even with forged flags',()=>{
  const state=normal(),tank=E.createBreedingTank(state,'reef');E.discover(state,clown,'test',now,rng,tank.id);E.discover(state,clown,'test',now,rng,tank.id);for(const f of state.fish_instances)f.growth=40;E.refreshBreeding(state,now,rng);const key=Object.keys(state.breeding.timers)[0],timer=state.breeding.timers[key];assert.ok(timer);assert.equal(timer.interval,24*E.HOUR);assert.equal(timer.demo,false);timer.demo=true;state.settings.demo=true;assert.equal(E.skipBreedCheck(state,key,now,rng),false);
+});
+
+test('normal offline breeding cannot create a save rejected by its own loader',()=>{
+ const state=normal(),tanks=new Map(['reef','beach','river','cold-sea','warm-sea'].map(h=>[h,E.createBreedingTank(state,h).id]));
+ const species=CATALOG.filter(sp=>sp.kind!=='environment'&&compatibleRooms(sp).some(h=>tanks.has(h))).slice(0,170);
+ assert.equal(species.length,170);
+ for(const sp of species){const room=tanks.get(compatibleRooms(sp).find(h=>tanks.has(h)));E.discover(state,sp.id,'test',now,rng,room);E.discover(state,sp.id,'test',now,rng,room);}
+ for(const fish of state.fish_instances){fish.growth=50;fish.care.satiety=100;}
+ state.pending=[];E.refreshBreeding(state,now,()=>0);assert.ok(T.prepareImport(state,now).ok);
+ E.refreshBreeding(state,now+73*E.HOUR,()=>0);
+ assert.equal(state.fish_instances.length,850);assert.equal(state.pending.length,500);
+ const total=state.pending.reduce((n,p)=>n+(p.type==='summary'?Object.values(p.counts).reduce((a,b)=>a+b,0):1),0);assert.equal(total,510);
+ const checked=T.prepareImport(JSON.stringify(state),now+73*E.HOUR);assert.ok(checked.ok);assert.deepEqual(checked.state.fish_instances,state.fish_instances);assert.deepEqual(checked.state.pending,state.pending);
 });

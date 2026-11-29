@@ -6,8 +6,10 @@ import {prepareImport,portableState} from './save-transfer.js';
 export const PREVIEW_META_KEY='yoru_preview_backup_meta_v1';
 const HEADER={'X-Yoru-Preview':'1'};
 export class PreviewBackup{
- constructor({getState,replaceState,hasLocal,blocked,storage,fetcher,onChange,enabled=true}){
+ constructor({getState,replaceState,hasLocal,blocked,storage,fetcher,onChange,enabled=true,sessionToken=null,sessionLocation=globalThis.location,sessionHistory=globalThis.history}){
   this.getState=getState;this.replaceState=replaceState;this.hasLocal=hasLocal;this.blocked=blocked;this.storage=storage;this.fetcher=fetcher;this.onChange=onChange||(()=>{});this.enabled=enabled;
+  this.sessionLocation=sessionLocation;this.sessionHistory=sessionHistory;
+  this.sessionToken=sessionToken??new URLSearchParams(sessionLocation?.hash?.slice(1)||'').get('preview-token');
   this.status=enabled?'checking':'local';this.revision=null;this.remote=null;this.savedAt=null;this.dirty=false;this.seq=0;this.timer=null;this.busy=false;this.connecting=false;
   try{const m=JSON.parse(storage.getItem(PREVIEW_META_KEY)||'null');this.meta=Number.isSafeInteger(m?.revision)&&m.revision>=0?{revision:m.revision,dirty:!!m.dirty}:null;}catch{this.meta=null;}
  }
@@ -18,12 +20,13 @@ export class PreviewBackup{
   if(this.status==='ready')return this.dirty||this.busy?'この端末に保存済み。プレビューにもバックアップ中…':this.revision===0?'操作を始めると自動保存します':'この端末とプレビューに自動保存済み';
   if(this.status==='conflict')return '端末とプレビューに異なるセーブがあります。選択するまで上書きしません。';
   if(this.status==='offline')return 'プレビューに接続できません。この端末に保存し、接続後に再確認します。';
+  if(this.status==='unauthorized')return 'プレビュー保存には認証が必要です。端末内の保存は続けられます。';
   if(this.status==='blocked')return '既存データを保護するため、自動バックアップを停止しています。';
   return 'この端末に保存中。別のURLや端末への移行はセーブを書き出してください。';
  }
- async request(options={}){
+ async request(options={},url='./__yoru/preview-save'){
   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),3500);
-  try{return await this.fetcher('./__yoru/preview-save',{...options,headers:{...HEADER,...options.headers},cache:'no-store',signal:controller.signal});}finally{clearTimeout(timeout);}
+  try{return await this.fetcher(url,{...options,credentials:'same-origin',headers:{...HEADER,...options.headers},cache:'no-store',signal:controller.signal});}finally{clearTimeout(timeout);}
  }
  validateRemote(body){
   if(!body||body.exists!==true||!Number.isSafeInteger(body.revision)||body.revision<1||!Number.isFinite(body.savedAt))return null;
@@ -34,7 +37,20 @@ export class PreviewBackup{
   if(this.blocked()){this.status='blocked';this.emit();return;}
   this.connecting=true;this.status='checking';this.emit();
   try{
+   if(this.sessionToken!==null){
+    if(!/^[A-Za-z0-9_-]{32,256}$/.test(this.sessionToken)){this.status='unauthorized';this.emit();return;}
+    const session=await this.request({method:'POST',headers:{Authorization:`Bearer ${this.sessionToken}`}},'./__yoru/preview-session');
+    if([404,405,501].includes(session.status)){this.status='local';this.emit();return;}
+    if(!session.ok){this.status='unauthorized';this.emit();return;}
+    // The server now owns an HttpOnly session cookie. Never persist the URL token.
+    this.sessionToken=null;
+    if(this.sessionLocation&&this.sessionHistory){
+     const url=new URL(this.sessionLocation.href),hash=new URLSearchParams(url.hash.slice(1));hash.delete('preview-token');url.hash=hash.toString();
+     this.sessionHistory.replaceState(this.sessionHistory.state,'',url.pathname+url.search+url.hash);
+    }
+   }
    const response=await this.request({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'read'})});
+   if([401,403].includes(response.status)){this.status='unauthorized';this.emit();return;}
    if([404,405,501].includes(response.status)){this.status='local';this.emit();return;}
    if(!response.ok){const failed=await response.json().catch(()=>null);if(response.status===503&&failed?.error==='protected-backup'){this.status='blocked';this.emit();return;}throw Error('backup unavailable');}
    const body=await response.json();
@@ -68,6 +84,7 @@ export class PreviewBackup{
   this.busy=true;this.emit();
   try{
    const response=await this.request({method:'POST',headers:{'Content-Type':'application/json'},body,keepalive:new TextEncoder().encode(body).length<60000});
+   if([401,403].includes(response.status)){this.status='unauthorized';this.emit();return;}
    if(response.status===409){const remote=this.validateRemote(await response.json());if(!remote)throw Error('invalid conflict');this.remote=remote;this.status='conflict';this.emit();return;}
    if(!response.ok){const failed=await response.json().catch(()=>null);if(response.status===503&&failed?.error==='protected-backup'){this.status='blocked';this.emit();return;}throw Error('backup write failed');}
    const ack=await response.json();if(!Number.isSafeInteger(ack?.revision)||ack.revision!==this.revision+1||!Number.isFinite(ack.savedAt))throw Error('invalid ack');

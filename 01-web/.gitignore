@@ -12,3 +12,7 @@ preview-data/
 # Normal-game artifact; generated separately from the demo.
 /app-dist/
 /sw.js
+
+# Local preview authorization must never enter a commit or distribution.
+.env
+.env.*

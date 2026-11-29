@@ -1,5 +1,6 @@
 // The application is self-contained; cache the PWA shell after the first online visit.
-const CACHE='night-aquarium-v31',PREFIX='night-aquarium-v';
+// The version token below is replaced with package.json's version by `npm run build` (see build.mjs).
+const CACHE='night-aquarium-v%%APP_VERSION%%',PREFIX='night-aquarium-v';
 self.addEventListener('install',event=>{
  event.waitUntil((async()=>{
   const cache=await caches.open(CACHE);

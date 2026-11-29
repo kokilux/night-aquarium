@@ -1,4 +1,4 @@
-import {AWARD_THRESHOLDS,CATALOG,OFFICIAL_BY_ID,BY_ID,EVOLUTIONS,POOLS,ROOMS,DESTINATIONS,LEGACY_ID_MAP,poolWeight,idOfScientific,preferredRoom,roomSupports,homeForWater,compatibleRooms,compatibleTankIds,isCompatibleTank,parseTankId,legacyTankCandidate} from './catalog.js';
+import {AWARD_THRESHOLDS,CATALOG,OFFICIAL_BY_ID,BY_ID,EVOLUTIONS,POOLS,ROOMS,DESTINATIONS,LEGACY_ID_MAP,poolWeight,idOfScientific,preferredRoom,compatibleRooms,isCompatibleTank,parseTankId,legacyTankCandidate} from './catalog.js';
 import {AUTO_FOOD,FOOD_BY_ID,careProfile,canServe,resolvedFood} from './care-profiles.js';
 import {explorationPool,validExplorationSpot} from './exploration-spots.js';
 import {IS_RELEASE,NORMAL_PROFILE,NORMAL_SAVE_KEY,FIRST_EXPLORATION_MS} from './app-profile.js';
@@ -8,7 +8,6 @@ export const PREVIOUS_SAVE_KEY='yoru_aquarium_save_v4';
 export const LEGACY_SAVE_KEY='yoru_aquarium_save_v3';
 export const SCHEMA=3;
 export const MAX_PER_SPECIES=6;
-export const MAX_TANK_ANIMALS=Infinity;
 export const MAX_DISPLAY_PER_PAGE=20;
 export const MAX_BREEDING_TANKS=5;
 // Historical IDs remain in the save but do not count towards the real 200.
@@ -79,7 +78,7 @@ export function normalizeSave(s,now=Date.now()){
  s.fish_instances.forEach(f=>{
   if(!BY_ID[f.species_id])return; // archived creatures are kept byte-for-byte
   const sp=BY_ID[f.species_id];
-  {const candidates=compatibleRooms(sp);let target=null;
+  {const candidates=compatibleRooms(sp);let target;
    if(parseTankId(f.room)&&isCompatibleTank(sp,f.room,s))target=f.room;
    else {const legacy=legacyTankCandidate(sp,f.room,f.exhibit_section);if(legacy&&candidates.includes(legacy))target=legacy;else target=candidates.find(id=>canEnterRoomBasic(s,id))||candidates[0];}
    if(target)f.room=target;delete f.exhibit_section;
@@ -140,9 +139,11 @@ export function displayRoom(f){
  const legacy=legacyTankCandidate(sp,f.room,f.exhibit_section);
  return legacy&&compatibleRooms(sp).includes(legacy)?legacy:preferredRoom(sp);
 }
+// Sections ('cool'|'warm'|'large'|...) were removed from the UI in 2.14. The
+// constant `null` keeps old call sites that compare sections intact; it must
+// stay because saves and synergies still reference the concept historically.
 export function fishSection(){return null;}
 export function tankOccupancy(s,room){return s.fish_instances.filter(f=>{const sp=BY_ID[f.species_id];return sp&&sp.kind!=='environment'&&f.placed!==false&&displayRoom(f)===room;}).length;}
-function roomWaterFor(room){return parseTankId(room)?ROOMS.find(r=>r.id===parseTankId(room).habitat)?.water||null:null;}
 export function placementCheck(s,f,room){
  const sp=f&&BY_ID[f.species_id],def=tankDefinition(s,room);
  if(!f||!sp||!def)return {ok:false,reason:'missing'};
@@ -157,7 +158,6 @@ function createInstance(s,sp,origin,now,rng,room,options={}){
  const same=s.fish_instances.filter(f=>f.species_id===sp.id);
  const sex=sp.kind==='environment'?null:(options.sex||((same.length===1&&origin!=='birth')?(same[0].sex==='male'?'female':'male'):(rng()<.5?'male':'female')));
  const f={uid:uid(now,rng)+'_'+s.next_fish_id,species_id:sp.id,stage:0,growth:0,size:.85+rng()*.30,hue_shift:(rng()-.5)*.06,affinity:0,room,placed:true,light_seen:[s.tank.light],obtained_at:now,growth_updated_at:now};
- const display=displayRoom(f);
  if(sex){f.sex=sex;f.care={satiety:70,satiety_at:now,last_food:null,meals:0,journal:[]};note(f,origin==='birth'?'この水槽で誕生した':'水槽にお迎えした',now);}
  if(options.parents)f.parents=[...options.parents];
  s.fish_instances.push(f);ensureTankViews(s);recordStage(s,f,now);return f;
@@ -263,11 +263,10 @@ export function refreshForReturn(s,now=Date.now(),rng=Math.random){
  }
  return {...result,welcomeCreated};
 }
+// Feeding is counted once per exhibit room (saved as `room:water`). A meal
+// raises satisfaction for every compatible animal on the feeding page; meals
+// are never shared or merged across separate exhibit rooms.
 export function tankKey(room='current',water='marine'){return `${room}:${water}`;}
-// In the new river/estuary view several older tanks may be shown together.
-// Keep every old feeding counter and use the strictest remaining limit; one
-// shared meal increments each represented old tank, never granting free meals.
-export function feedingScopes(s,room){return [room];}
 export function feedRemaining(s,room='current',water='marine'){
  const limit=Math.min(5,2+s.daily.feed_bonus),count=s.daily.fed_by_tank?.[tankKey(room,water)]||0;
  return Math.max(0,limit-count);
@@ -333,8 +332,8 @@ export function refreshBreeding(s,now=Date.now(),rng=Math.random){
  s.breeding??={timers:{},partnerGiftUsed:false};s.breeding.timers??={};let changed=false;
  const pairs=breedingPairs(s),eligible=new Set(pairs.map(p=>p.key));
  for(const key of Object.keys(s.breeding.timers)){const species=key.split('|').at(-1);if(BY_ID[species]&&!eligible.has(key)){delete s.breeding.timers[key];changed=true;}} // keep inactive archived timers
- for(const pair of pairs){let timer=s.breeding.timers[pair.key];
-  if(!timer||timer.male!==pair.male.uid||timer.female!==pair.female.uid){const demo=demoEnabled(s),interval=demo?BREED_DEMO_INTERVAL:BREED_NORMAL_INTERVAL;timer=s.breeding.timers[pair.key]={male:pair.male.uid,female:pair.female.uid,next_at:now+interval,interval,demo,last_result:null};changed=true;continue;}
+ for(const pair of pairs){const timer=s.breeding.timers[pair.key];
+  if(!timer||timer.male!==pair.male.uid||timer.female!==pair.female.uid){const demo=demoEnabled(s),interval=demo?BREED_DEMO_INTERVAL:BREED_NORMAL_INTERVAL;s.breeding.timers[pair.key]={male:pair.male.uid,female:pair.female.uid,next_at:now+interval,interval,demo,last_result:null};changed=true;continue;}
   if(!Number.isFinite(timer.next_at)||!Number.isFinite(timer.interval)||timer.interval<=0){delete s.breeding.timers[pair.key];changed=true;continue;}
   let attempts=0;while(timer.next_at<=now&&attempts<7){const at=timer.next_at;timer.next_at+=timer.interval;attempts++;changed=true;
    const count=s.fish_instances.filter(f=>f.species_id===pair.male.species_id).length;

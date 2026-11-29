@@ -11,7 +11,6 @@ const B=(b,x,y,z,w,h,d,c)=>b.box(x*U,y*U,z*U,w*U,h*U,d*U,c);
 function eye(b,x,y,z,size=1.5){
  for(const s of [-1,1]){B(b,x,y,s*z,size,size,.38,WHITE);B(b,x-.10,y-.02,s*(z+.25),size*.72,size*.72,.25,INK);B(b,x-.28,y+.25,s*(z+.40),size*.20,size*.20,.13,0xffffff);}
 }
-function dotOnSide(b,x,y,z,c,r=.65){for(const s of [-1,1])B(b,x,y,s*z,r,r,.15,c);}
 function finish(b,name='voxel') {const g=new THREE.Group();g.add(b.mesh(name));return {group:g,parts:{},kind:'other'};}
 function addBody(g,b,name='body'){g.add(b.mesh(name));}
 function animalTint(group,hex){
@@ -214,7 +213,7 @@ function turtle(sp){
  if(sp.shape==='seaTurtle'){
   const m=createCreature('turtle');animalTint(m.group,col(sp));return m;
  }
- const g=new THREE.Group(),b=new Blocks(),c=col(sp);
+ const b=new Blocks(),c=col(sp);
  for(let x=-4;x<=4;x++)for(let z=-4;z<=4;z++){
   const r=x*x/24+z*z/19;if(r>1)continue;let h=r<.35?3:r<.8?2:1;
   for(let y=0;y<=h;y++)V(b,x,y,z,(x===0||Math.abs(z)===2)?shade(c,.66):c);
@@ -248,15 +247,6 @@ function seadragon(sp){
   B(b,x-dir*1.25,-3.5,z,.7,.45,.30,shade(c,1.14));
  }
  return finish(b,'leafy sea dragon');
-}
-function jelly(sp){
- const m=createCreature('jelly');animalTint(m.group,col(sp));
- // Moon jellies have a short fine fringe, not long sea-nettle tentacles.
- m.parts.tentacles.forEach(t=>{t.scale.y=.28});
- const b=new Blocks();for(const x of [-1.7,1.7])for(const z of [-1.3,1.3]){
-  for(const [dx,dz] of [[-1,0],[-1,1],[0,1],[1,1],[1,0]])B(b,x+dx*.48,5.7,z+dz*.48,.45,.24,.45,0xc4a4d2);
- }
- m.parts.bell.add(b.mesh('four horseshoe rings'));return m;
 }
 function shrimp(sp){const c=col(sp),b=new Blocks();
  for(let x=-5;x<=4;x++){
@@ -373,7 +363,7 @@ function tailColor(sp,c){
  return shade(c,.82);
 }
 function realPattern(sp,base,x,y,z,rx,ry){
- const p=sp.design?.pattern||'none',a=sp.design?.accent??shade(col(sp),1.3), ax=Math.abs(x),r=(x+12)*13+(y+9)*7;
+ const p=sp.design?.pattern||'none',a=sp.design?.accent??shade(col(sp),1.3);
  if(sp.scientific==='Julidochromis marlieri'&&((x+12)%4===0||(y+6)%3===0))return a;
  if(sp.scientific==='Tropheus duboisi')return x===0||x===1?a:base;
  if(p==='skipjackBack'){if(y>=1&&x>=0&&y%2===1)return 0x304c5b;if(y<0)return a;}

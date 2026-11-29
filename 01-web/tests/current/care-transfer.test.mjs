@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../../engine.js';
 import {CATALOG,BY_ID} from '../../catalog.js';
-import {careProfile,canEat,canServe,resolvedFood} from '../../care-profiles.js';
+import {canEat,canServe,resolvedFood} from '../../care-profiles.js';
 import {prepareImport,withRecovery,portableState} from '../../save-transfer.js';
 
 const t=1700000000000, rng=()=>.5;

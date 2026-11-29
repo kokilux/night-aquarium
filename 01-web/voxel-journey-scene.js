@@ -29,7 +29,6 @@ export const VOYAGE_SPOT_WORLDS=Object.freeze({
  'fresh:lake':Object.freeze({...VOYAGE_WORLDS.fresh,spot:'lake',floor:0x9e9c76,plant:0x729b6e,light:0xe6ecc3,
   animals:['Cyprinus carpio','Carassius auratus','Oryzias latipes']})
 });
-const TAU=Math.PI*2;
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const smooth=v=>{v=clamp(v);return v*v*(3-2*v);};
 const lerp=(a,b,t)=>a+(b-a)*t;

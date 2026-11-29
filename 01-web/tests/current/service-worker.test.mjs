@@ -29,13 +29,25 @@ function worker({scope='https://example.test/a/',profile='demo',revision:rev=rev
 }
 
 test('demo and normal caches are isolated by scope and revision without deleting legacy caches',async()=>{
- const shared=new Map([['night-aquarium-v31',new Map()]]),a=worker({shared}),b=worker({shared,scope:'https://example.test/b/',revision:'b'.repeat(16)}),normal=worker({shared,profile:'normal'});
+ const shared=new Map([['night-aquarium-v31',new Map()],['yoru-demo:https://example.test/a/:2.29.0:legacy',new Map()]]),a=worker({shared}),b=worker({shared,scope:'https://example.test/b/',revision:'b'.repeat(16)}),normal=worker({shared,profile:'normal'});
  for(const w of [a,b,normal]){await w.lifecycle('install');await w.lifecycle('activate');}
- const initial=[...shared.keys()];assert.equal(initial.length,4);
+ const initial=[...shared.keys()];assert.equal(initial.length,5);
  const updated=worker({shared,revision:'c'.repeat(16)});await updated.lifecycle('install');await updated.lifecycle('activate');
- assert.equal(shared.size,4);assert.ok(shared.has('night-aquarium-v31'));
- assert.ok(initial.filter(name=>!name.startsWith('yoru-demo:https://example.test/a/:')).every(name=>shared.has(name)));
+ assert.equal(shared.size,5);assert.ok(shared.has('night-aquarium-v31'));assert.ok(shared.has('yoru-demo:https://example.test/a/:2.29.0:legacy'));
+ assert.ok(initial.filter(name=>!name.startsWith('yoru-demo:'+encodeURIComponent('https://example.test/a/')+':')).every(name=>shared.has(name)));
  assert.ok([...shared.keys()].some(name=>name.endsWith('c'.repeat(16))));
+});
+
+test('a colon-prefixed nested scope remains isolated when its parent installation updates',async()=>{
+ for(const profile of ['demo','normal']){
+  const shared=new Map(),parent=worker({shared,profile,scope:'https://example.test/a/'});
+  await parent.lifecycle('install');await parent.lifecycle('activate');const parentKeys=[...shared.keys()];
+  let online=true;const child=worker({shared,profile,scope:'https://example.test/a/:nested/',online:()=>online});
+  await child.lifecycle('install');await child.lifecycle('activate');const childKeys=[...shared.keys()].filter(name=>!parentKeys.includes(name));assert.equal(childKeys.length,1);
+  const updated=worker({shared,profile,scope:'https://example.test/a/',revision:'d'.repeat(16)});await updated.lifecycle('install');await updated.lifecycle('activate');
+  assert.ok(childKeys.every(name=>shared.has(name)),'a valid child URL must not collide with the parent cache prefix');assert.equal(shared.size,2);
+  online=false;assert.equal((await child.request('./?offline=1')).status,200);
+ }
 });
 
 test('only public GETs are handled and offline query-string navigations use this installation cache',async()=>{

@@ -1,5 +1,7 @@
 // Generated public shell only. Never cache API, authenticated or arbitrary GETs.
-const PREFIX='yoru-%%APP_PROFILE%%:'+self.registration.scope+':',CACHE=PREFIX+'%%APP_VERSION%%:%%APP_REVISION%%';
+// Encode scope delimiters: /a/:nested/ must not share its parent's prefix.
+// Older raw-scope cache names are retained as legacy caches, not deleted.
+const PREFIX='yoru-%%APP_PROFILE%%:'+encodeURIComponent(self.registration.scope)+':',CACHE=PREFIX+'%%APP_VERSION%%:%%APP_REVISION%%';
 const PRECACHE=JSON.parse('%%PRECACHE_FILES%%'),FILES=JSON.parse('%%STATIC_FILES%%');
 const ALLOWED=new Set(FILES.map(file=>new URL(file,self.registration.scope).href));
 self.addEventListener('install',event=>event.waitUntil((async()=>{

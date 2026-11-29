@@ -1,0 +1,158 @@
+{
+  "schema_version": 2,
+  "game": "yoru-aquarium-web-2",
+  "started": true,
+  "last_seen": 1700000000000,
+  "next_fish_id": 4,
+  "fish_instances": [
+    {
+      "uid": "fixture_s2_live",
+      "species_id": "real_170",
+      "room": "current",
+      "growth": 25,
+      "size": 1.07,
+      "hue_shift": 0.01,
+      "nickname": "合成テスト fixture_s2_live",
+      "obtained_at": 1699913600000,
+      "growth_updated_at": 1700000000000,
+      "affinity": 3,
+      "placed": true,
+      "light_seen": [
+        "moon"
+      ]
+    },
+    {
+      "uid": "fixture_s2_archive",
+      "species_id": "sp_039",
+      "room": "current",
+      "growth": 68,
+      "size": 1.07,
+      "hue_shift": 0.01,
+      "nickname": "合成テスト fixture_s2_archive",
+      "obtained_at": 1699913600000,
+      "growth_updated_at": 1700000000000,
+      "affinity": 3,
+      "placed": true,
+      "light_seen": [
+        "moon"
+      ],
+      "custom_legacy_note": {
+        "memory": "合成された保管情報"
+      }
+    },
+    {
+      "uid": "fixture_s2_ambiguous",
+      "species_id": "sp_030",
+      "room": "current",
+      "growth": 52,
+      "size": 1.07,
+      "hue_shift": 0.01,
+      "nickname": "合成テスト fixture_s2_ambiguous",
+      "obtained_at": 1699913600000,
+      "growth_updated_at": 1700000000000,
+      "affinity": 3,
+      "placed": true,
+      "light_seen": [
+        "moon"
+      ]
+    }
+  ],
+  "dex": {
+    "discovered": [
+      "real_170",
+      "sp_039",
+      "sp_030"
+    ],
+    "stages_recorded": {
+      "real_170": [
+        0
+      ],
+      "sp_039": [
+        0,
+        1
+      ],
+      "sp_030": [
+        0,
+        1
+      ]
+    },
+    "synergies": [],
+    "awards": []
+  },
+  "tank": {
+    "light": "moon",
+    "decor": [
+      "plants"
+    ],
+    "inventory": [
+      "plants",
+      "rock"
+    ],
+    "layouts": {
+      "current:marine": {
+        "plants:0": {
+          "x": 1.5,
+          "z": -1,
+          "rotation": 45
+        }
+      }
+    },
+    "quantities": {
+      "plants": 1,
+      "rock": 1,
+      "sand": 0
+    }
+  },
+  "exploration": {
+    "stock": 2,
+    "stock_updated_at": 1700000000000,
+    "active": {
+      "destination": "fresh",
+      "started_at": 1700000000000,
+      "ends_at": 1700014400000,
+      "first": false,
+      "demo": false
+    },
+    "has_explored": true
+  },
+  "daily": {
+    "date": "2023-11-14",
+    "fed_count": 0,
+    "feed_bonus": 0,
+    "pet_count": 0,
+    "today_fish_claimed": false
+  },
+  "materials": 7,
+  "tutorial": {
+    "explore": true,
+    "discover": true,
+    "pet": true
+  },
+  "settings": {
+    "demo": false,
+    "demo_showcase": false,
+    "bgm": false,
+    "sfx": true,
+    "brightness": "normal",
+    "text_size": "normal",
+    "colorblind": false
+  },
+  "pending": [
+    {
+      "type": "evolution",
+      "result": {
+        "ok": true,
+        "type": "fish",
+        "id": "sp_039",
+        "uid": "fixture_s2_archive"
+      }
+    }
+  ],
+  "events": [
+    {
+      "name": "fixture_created",
+      "origin": "test",
+      "at": 1700000000000
+    }
+  ]
+}

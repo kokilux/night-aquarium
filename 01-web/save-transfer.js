@@ -25,12 +25,15 @@ const validTankId=x=>!!parseTankId(x)||roomIds.has(x);
 const bool=x=>typeof x==='boolean';
 const has=(obj,key)=>Object.prototype.hasOwnProperty.call(obj,key);
 const stamp=x=>finite(x);
+// These retired display scopes are inert records, never offered as editable
+// current rooms. Keeping their coordinates is part of the supported migration.
+const archivedLayoutScope=(room,water)=>room==='current'&&['marine','fresh','brackish'].includes(water)||room==='estuary'&&water==='brackish';
 function validLayouts(layouts){
- // Keep all old scopes as well as the two new rooms; obsolete water scopes are
- // still valid historical layout data and must survive import/export.
+ // Keep explicitly supported old scopes without admitting arbitrary names or
+ // weakening slot, position, rotation and collection-size validation.
  if(!object(layouts)||Object.keys(layouts).length>ROOMS.length*3)return false;
  for(const [scope,items] of Object.entries(layouts)){
-  const parts=scope.split(':');if(parts.length!==2||!validLayoutScope(parts[0],parts[1])||!object(items)||Object.keys(items).length>11)return false;
+  const parts=scope.split(':');if(parts.length!==2||!(validLayoutScope(parts[0],parts[1])||archivedLayoutScope(parts[0],parts[1]))||!object(items)||Object.keys(items).length>11)return false;
   for(const [slot,p] of Object.entries(items)){
    const m=/^(plants|rock|sand):(\d+)$/.exec(slot);if(!m||!validDecorSlot(m[1],Number(m[2]))||!object(p))return false;
    if(!finite(p.x,LAYOUT_BOUNDS.minX,LAYOUT_BOUNDS.maxX)||!finite(p.z,LAYOUT_BOUNDS.minZ,LAYOUT_BOUNDS.maxZ)||!integer(p.rotation,0,315)||p.rotation%45!==0)return false;

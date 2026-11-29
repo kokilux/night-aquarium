@@ -1,0 +1,126 @@
+{
+  "schema_version": 1,
+  "game": "yoru-aquarium-web-1",
+  "started": true,
+  "last_seen": 1700000000000,
+  "next_fish_id": 4,
+  "fish_instances": [
+    {
+      "uid": "fixture_s1_a",
+      "species_id": "basic_01",
+      "room": "current",
+      "growth": 75,
+      "size": 1.07,
+      "hue_shift": 0.01,
+      "nickname": "合成テスト fixture_s1_a",
+      "obtained_at": 1699913600000,
+      "growth_updated_at": 1700000000000,
+      "affinity": 3,
+      "placed": true,
+      "light_seen": [
+        "moon"
+      ]
+    },
+    {
+      "uid": "fixture_s1_b",
+      "species_id": "basic_03",
+      "room": "current",
+      "growth": 31,
+      "size": 1.07,
+      "hue_shift": 0.01,
+      "nickname": "合成テスト fixture_s1_b",
+      "obtained_at": 1699913600000,
+      "growth_updated_at": 1700000000000,
+      "affinity": 3,
+      "placed": true,
+      "light_seen": [
+        "moon"
+      ]
+    }
+  ],
+  "dex": {
+    "discovered": [
+      "basic_01",
+      "basic_03"
+    ],
+    "stages_recorded": {
+      "basic_01": [
+        0,
+        1
+      ]
+    },
+    "synergies": [],
+    "awards": []
+  },
+  "tank": {
+    "light": "moon",
+    "decor": [
+      "plants"
+    ],
+    "inventory": [
+      "plants",
+      "rock"
+    ],
+    "layouts": {
+      "current:marine": {
+        "plants:0": {
+          "x": 1.5,
+          "z": -1,
+          "rotation": 45
+        }
+      }
+    }
+  },
+  "exploration": {
+    "stock": 2,
+    "stock_updated_at": 1700000000000,
+    "active": {
+      "destination": "coast",
+      "started_at": 1700000000000,
+      "ends_at": 1700010800000,
+      "first": false,
+      "demo": false
+    },
+    "has_explored": true
+  },
+  "daily": {
+    "date": "2023-11-14",
+    "fed_count": 0,
+    "feed_bonus": 0,
+    "pet_count": 0,
+    "today_fish_claimed": false
+  },
+  "materials": 7,
+  "tutorial": {
+    "explore": true,
+    "discover": true,
+    "pet": true
+  },
+  "settings": {
+    "demo": false,
+    "demo_showcase": false,
+    "bgm": false,
+    "sfx": true,
+    "brightness": "normal",
+    "text_size": "normal",
+    "colorblind": false
+  },
+  "pending": [
+    {
+      "type": "evolution",
+      "result": {
+        "ok": true,
+        "type": "fish",
+        "id": "basic_01",
+        "uid": "fixture_s1_a"
+      }
+    }
+  ],
+  "events": [
+    {
+      "name": "fixture_created",
+      "origin": "test",
+      "at": 1700000000000
+    }
+  ]
+}

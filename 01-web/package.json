@@ -20,7 +20,8 @@
     "test:backup": "node tools/run-browser-suite.mjs preview-backup.e2e.cjs",
     "care:docs": "node tools/generate-real-docs.mjs",
     "test:pwa": "node tools/run-browser-suite.mjs service-worker.e2e.cjs",
-    "test:portable": "node tools/run-browser-suite.mjs portable-save.e2e.cjs"
+    "test:portable": "node tools/run-browser-suite.mjs portable-save.e2e.cjs",
+    "test:migration": "node tools/run-browser-suite.mjs supported-upgrade.e2e.cjs"
   },
   "keywords": [],
   "license": "UNLICENSED",

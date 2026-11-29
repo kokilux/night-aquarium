@@ -1,64 +1,56 @@
-# GitHub Pages の公開設定
+# GitHub Pages：デモの配信
 
-この変更は**公開用の設定を用意するPR**です。作成しただけでは公開されません。Pagesの有効化、PRのマージ、実際のデプロイは別の操作です。
+Pagesは引き続き**デモ用 `dist/`** を配信します。通常版の `app-dist/` を既存デモURLへ置き換える設定ではありません。通常版は別成果物です。
 
-対象リポジトリ：`kokilux/night-aquarium`。標準設定での公開先は **https://kokilux.github.io/night-aquarium/** です。デプロイ成功を確認するまでは公開済みURLとして扱わないでください。
+リポジトリは `kokilux/night-aquarium`、標準URLは **https://kokilux.github.io/night-aquarium/** です。ソースpush・PRマージ・デプロイ完了は別の状態なので、最新の公開状況はGitHubのActionsと `github-pages` 環境で確認します。初期設定時のAPI応答や件数は [履歴資料](docs/archive/GITHUB_PAGES_initial_setup.md) に残しています。
 
-## 公開する手順（承認後に実施）
+## ワークフロー
 
-1. GitHubのリポジトリで **Settings → Pages → Build and deployment → Source → GitHub Actions** を選びます。
-2. Actionsが無効なら **Settings → Actions → General** で有効にします。使用する公式Actionsが組織・リポジトリの許可リストに含まれていることも確認します。
-3. PRの差分・検証結果を確認して `main` にマージします。
-4. **Actions → Web Pages** の `build` と `deploy` が成功するのを確認します。`github-pages` 環境に承認ルールを設定した場合は承認も必要です。
-5. 成功したデプロイのURLを開き、タイトル・館内・水槽・保存・再読み込みを確認します。
+`.github/workflows/pages.yml` の動作は次のとおりです。
 
-先にマージして後からPagesを有効にした場合は、**Actions → Web Pages → Run workflow → main** から実行できます。別ブランチからの手動実行は検証・ビルドだけで、公開しません。
+- `main` 向けPRは検証・ビルドのみ。PRから公開しません。
+- `main` の関連ファイルへのpush、またはmain上の手動実行で、検証成功後に配信します。別ブランチからの手動実行は公開しません。
+- ルート `.nvmrc` のNode **22.22.3**、lockfileと `npm ci` を使用します。
+- 単体 → ESLint → バランス → Pagesビルド → `test:pages` → `test:pwa` → `test:webgl` → `test:backup` を実行。GPU試験を同じジョブ内で同時起動しません。
+- 失敗時はログ・ブラウザ情報・終了時画面を7日間の診断artifactとして保存します。診断ファイルをPages成果物へ含めません。
+- `pages: write` / `id-token: write` は公開ジョブだけに付与。PRのビルドには公開権限を付けません。ActionsはコミットSHAに固定しています。
+- アップロード先は許可リストから作った **`01-web/dist/` だけ**です。リポジトリ全体や `01-web/` 全体を公開しません。
 
-事前確認では `has_pages=false` を確認しています。現在のArena接続ではActions管理設定の確認APIが403で拒否されたため、管理設定は変更していません。権限エラーが出る場合はArenaのGitHub接続を再連携して対象リポジトリへのアクセスを確認するか、管理権限を持つユーザーがGitHub画面で設定してください。パスワードやトークンを会話へ貼る必要はありません。
+通常版・対応ゲームプレイ・Chromium/WebKit保存UI・合成セーブの移行も、別の `release-check.yml` でPR検証します。詳しくは [検証案内](VERIFICATION.md) へ。
 
-## ワークフローの動き
+## 公開ファイルと保存の境界
 
-`.github/workflows/pages.yml` は次を行います。
+`tools/package-pages.mjs` は13ファイルの固定許可リストを使います。プレイHTML2つ、ギャラリー、Service Worker、manifest、アイコン2つ、公開の種別・お世話資料とライセンスです。必要ファイルがない場合やシンボリックリンクを含む場合は失敗します。
 
-- `main` 向けPRではテストとビルドだけを実行し、公開はしません。
-- `main` への関連ファイルのpush、または `main` 上の手動実行で、検証成功後にのみ公開します。
-- Node.js 22 / lockfile を使い、`npm test` → `npm run balance:check` → `npm run build:pages` → `npm run test:pages` → `npm run test:webgl` → `npm run test:backup` の順に実行します。ブラウザ試験用ChromiumはCIで導入します。
-- 公開権限（`pages: write` / `id-token: write`）は `deploy` ジョブだけに付けます。PRのビルドには付けません。Actionsは確認した公式リリースのコミットSHAに固定しています。
-- `01-web/dist/` だけをPages artifactとしてアップロードします。リポジトリ全体や `01-web/` 全体はアップロードしません。公開用ブランチや外部サービスのAPIキーは不要です。
+実セーブ、`preview-data/`、認証情報、`.env`、ソース、node_modules、テスト診断、Flutterは公開しません。許可リストを変更する場合はテストと公開対象もレビューしてください。
 
-## 公開ファイルとプライバシー
+- **Pagesにはワークスペース保存APIはありません。** 閲覧者自身のブラウザ保存と手動JSONを使います。全閲覧者の共有セーブやクラウド同期ではありません。
+- PWAは配布プロファイル・配信スコープ・公開ファイルの内容リビジョンでキャッシュを分離。公開ファイルだけを扱い、保存API・認証付きリクエストをキャッシュしません。
+- 同一オリジンの別パスのアプリや通常版、その旧キャッシュを削除しません。同じパスの古いキャッシュだけを更新します。
+- 初回オンライン読み込み後のオフライン起動に対応します。内容更新を取得するにはオンラインで開き直してください。**保存を直す目的でサイトデータ削除や初期化をしないでください。**
 
-`tools/package-pages.mjs` の固定許可リストで、プレイ用HTML2つ、デザイン図鑑、Service Worker、manifest、アイコン2つ、公開済みの種・お世話資料、ライセンス表示だけをコピーします。シンボリックリンクは拒否し、必要な生成物が欠けている場合も失敗させます。
+## 移行・3D表示
 
-`preview-data/`、実セーブ、`.env`、認証情報、`node_modules/`、Flutter、作業用資料は公開成果物に含めません。`dist/` と生成済みHTMLはGitから引き続き除外します。許可リストを変更するときは公開対象をレビューし、テストも更新してください。
+プレビューとPagesのオリジンが異なれば保存は自動移行しません。旧画面でJSONを書き出し、新しい画面でファイル選択・内容確認後に移します。移行前後のJSONは両方保管し、公開リポジトリへ追加しないでください。通常版へのデモ移行は非対応です。[現行の互換性](docs/SAVE_COMPATIBILITY.md)を参照してください。
 
-Pagesは静的配信なのでプレビューの保存APIは動きません。ゲームはブラウザ内の保存とJSON書き出し・読み込みを使い、公開サイト全員で同じセーブを共有することはありません。サーバー側バックアップや端末間の自動同期はありません。
+Pagesへ移すだけでユーザー環境のGPU無効が直るわけではありません。「設定 → 3D表示 → 診断を見る」で切り分けます。LinuxのソフトウェアWebGLでの成功は実機GPUでの成功の証明ではありません。
 
-## セーブ移行と3D表示の注意
+## 設定・ローカルでの再現
 
-- プレビューとPagesではオリジンが異なるため、**セーブは自動で移行しません**。旧画面の「設定 → 現在のセーブを書き出す」でJSONを手元へ保管し、新URLで「ファイルから読み込む」を使います。読み込みは現在の進行を置き換えるため、移行前後のJSONを両方保管してください。セーブJSONには個体名などが含まれ、公開リポジトリへアップロードしないでください。
-- WebGL2を使えない環境での3D表示は、Pagesへ移しただけでは直りません。別タブで開くことでプレビューの埋め込み条件との切り分けはできますが、ユーザー環境の原因は引き続き未特定です。「設定 → 3D表示 → 診断を見る」で確認できます。
-- 初回オンライン読み込み後のオフライン再起動には対応しますが、保存の保全を保証するものではありません。サイトデータの削除を案内したり、勝手に初期化したりしないでください。
+初めて公開を有効にする場合は、管理者が **Settings → Pages → Source: GitHub Actions** とActionsの許可設定を確認します。設定操作や認証にパスワード・トークンを会話へ貼る必要はありません。すでに有効なら、mainの `Web Pages` のbuild/deploy結果と公開URLを確認します。
 
-## ローカル検証
-
-`01-web/` で実行します。稼働中のプレビューのHTMLを書き換えたくない場合は、セーブを含めない隔離コピーで実行してください。
+Nodeをルートの `.nvmrc` に合わせてから `01-web/` で実行します。
 
 ```sh
 npm ci
 npm test
+npm run lint
 npm run build:pages
-npx playwright install chromium       # Linuxで不足する場合は --with-deps も使用
+npx playwright install chromium
 npm run test:pages
+npm run test:pwa
+npm run test:webgl
+npm run test:backup
 ```
 
-`test:pages` は一時ポートで `/night-aquarium/` 配下に成果物だけを配信し、合成データだけを使います。実プレビューのポート3000や実セーブへ接続せず、相対パス・WebGL2描画・ローカル保存／JSON書き出し・Service Workerのスコープ・オフライン再起動・非公開ファイルが404になることを検証します。テスト用ソフトウェア描画での成功は、ユーザー実機での成功の証明ではありません。
-
-### 設定PR作成前の検証結果
-
-- `npm test`：122 / 122成功。
-- `npm run build:pages`：隔離コピーで成功。成果物は13ファイル、約5.7 MiB。
-- `npm run test:pages`：Linux / Chromium 153 / ANGLE・SwiftShaderで上記の静的配信・描画・保存・オフライン検証が成功。ブラウザと不足する共有ライブラリは一時ディレクトリだけに導入しました。
-- ワークフローYAMLの構文、main限定の公開条件、ジョブ権限、ActionsのSHA固定、artifactの対象ディレクトリをローカルで検証しました。
-
-これはGitHub Actions上の実行結果や、実際のPagesへのデプロイ成功を示すものではありません。この段階ではPagesの設定変更・公開・PRのマージは行っていません。
+試験は自分で一時サーバー・合成データを用意します。`test:pages` は `/night-aquarium/` の相対パス、実際のWebGL2ピクセル、保存・書き出し、オフライン、非公開ファイルの404を確認。`test:pwa` は2つのデモの独立性、同じアプリ版の内容更新、通常版・旧キャッシュの維持、API非キャッシュを検証します。実プレビューやプレイヤーの保存を試験入力にしません。

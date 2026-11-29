@@ -6,11 +6,13 @@ on:
     paths:
       - '01-web/**'
       - '.github/workflows/pages.yml'
+      - '.nvmrc'
   push:
     branches: [main]
     paths:
       - '01-web/**'
       - '.github/workflows/pages.yml'
+      - '.nvmrc'
   workflow_dispatch:
 
 permissions:
@@ -34,7 +36,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '22'
+          node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: 01-web/package-lock.json
       - name: Install locked dependencies

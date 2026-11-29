@@ -662,8 +662,8 @@ function handle(e){const b=e.target.closest('[data-action]');if(!b||b.disabled)r
  if(a==='feed'){
   if(scene.feeding)return;const visibleUids=currentDisplayPage(currentRoom,currentWater).onPage.filter(f=>!f.showcase).map(f=>f.uid);const r=E.feed(state,now,currentRoom,currentWater,selectedFood,null,visibleUids);
   if(!r.ok){toast(r.reason==='limit'?'今日のえさはここまで':r.reason==='incompatible'?'このえさを食べる仲間はいません':'仲間をお迎えしてから、えさをあげましょう');return;}
-  // If the current page contains no eligible animal, show an actual eater;
-  // food still applies to every eligible resident in this water, as before.
+  // Feed eligible owned animals on the visible page only; keep this page
+  // and camera while their actual eating animations run.
   const previous={page:tankPage,room:currentRoom,water:currentWater,section:null,view:scene.getView()};
   const autoPage=false;E.refreshBreeding(state,now);save();sound.tap();render();
   $('#room-scene')?.scrollIntoView({behavior:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'});

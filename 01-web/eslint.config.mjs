@@ -9,6 +9,8 @@ export default [
     ignores: [
       'node_modules/**',
       'dist/**',
+      'app-dist/**',
+      'sw.js',
       'index.html',
       'yoru-no-suizokukan.html',
       'DESIGN_GALLERY.html',
@@ -24,7 +26,7 @@ export default [
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'module',
-      globals: { ...globals.node, ...globals.browser, ...(globals.serviceworker||{}), __game: 'readonly' },
+      globals: { ...globals.node, ...globals.browser, ...(globals.serviceworker||{}), __game: 'readonly', __YORU_RELEASE__: 'readonly' },
     },
     rules: {
       // The codebase intentionally catches with an empty handler on best-effort saves.

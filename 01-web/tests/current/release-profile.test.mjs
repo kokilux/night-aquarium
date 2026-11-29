@@ -20,8 +20,18 @@ test('normal build is a different save profile with no demo unlocks or samples',
  const demo=DemoEngine.createInitial(now);assert.equal(demo.settings.demo,true);assert.equal(demo.settings.demo_showcase,true);assert.equal(DemoEngine.SAVE_KEY,'yoru_aquarium_save_v5');
 });
 test('only a new normal player gets the once-only 30 second guaranteed first fish',()=>{
- const state=normal();assert.equal(E.explorationDuration(state,'coastal'),30_000);const started=E.startExplore(state,'coastal',now);assert.ok(started.ok);assert.equal(started.active.ends_at-now,30_000);assert.equal(started.active.intro,true);assert.equal(started.active.demo,false);assert.equal(state.release_profile.first_exploration_available,false);assert.ok(T.prepareImport(state,now).ok);assert.equal(E.finishExplore(state,now+29_999,rng),null);const result=E.finishExplore(state,now+30_000,rng);assert.equal(result.id,clown);assert.equal(state.fish_instances.length,1);assert.equal(E.stockInterval(state),3*E.HOUR);
+ const state=normal();assert.equal(E.explorationDuration(state,'coastal'),30_000);const started=E.startExplore(state,'coastal',now);assert.ok(started.ok);assert.equal(started.active.ends_at-now,30_000);assert.equal(started.active.intro,true);assert.equal(started.active.demo,false);assert.equal(state.release_profile.first_exploration_available,false);assert.ok(T.prepareImport(state,now).ok);assert.equal(E.finishExplore(state,now+29_999,rng),null);const result=E.finishExplore(state,now+30_000,rng);assert.equal(result.id,idOfScientific('Trachurus japonicus'));assert.equal(state.fish_instances.length,1);assert.equal(state.fish_instances[0].room,'cold-sea');assert.ok(E.canEnterRoom(state,state.fish_instances[0].room));assert.equal(E.stockInterval(state),3*E.HOUR);
  assert.ok(E.startExplore(state,'coastal',now+30_001).ok);assert.equal(state.exploration.active.ends_at-state.exploration.active.started_at,DESTINATIONS.find(d=>d.id==='coastal').time);
+});
+test('existing first trips keep their guaranteed species and timestamps across import',()=>{
+ const state=normal();E.startExplore(state,'coastal',now);delete state.exploration.active.first_species_id;
+ const active=structuredClone(state.exploration.active),prepared=T.prepareImport(state,now+10);
+ assert.ok(prepared.ok);assert.deepEqual(prepared.state.exploration.active,active);
+ const result=E.finishExplore(prepared.state,active.ends_at,rng);assert.equal(result.id,clown);
+ const next=normal();E.startExplore(next,'coastal',now);const checked=T.prepareImport(next,now+10);
+ assert.equal(checked.state.exploration.active.first_species_id,E.FIRST_EXPLORATION_SPECIES);
+ assert.equal(E.finishExplore(checked.state,now+30_000,rng).id,E.FIRST_EXPLORATION_SPECIES);
+ const bad=normal();E.startExplore(bad,'coastal',now);bad.exploration.active.first_species_id='constructor';assert.equal(T.prepareImport(bad,now).ok,false);
 });
 test('tampered demo flags cannot enable sample adoption, short stock or growth shortcuts',()=>{
  const state=normal();state.settings.demo=true;state.settings.demo_showcase=true;assert.equal(E.demoEnabled(state),false);assert.equal(D.showcaseEnabled(state),false);assert.equal(E.stockInterval(state),3*E.HOUR);assert.equal(E.canExplore(state,'deep'),false);assert.equal(E.demoAdopt(state,clown,'reef',now,rng).ok,false);E.discover(state,clown,'test',now,rng);assert.equal(E.demoGrow(state,state.fish_instances[0].uid,now),false);assert.equal(state.fish_instances[0].growth,0);

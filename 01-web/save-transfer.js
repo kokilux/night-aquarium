@@ -78,7 +78,7 @@ function validState(s){
  if(['plants','rock','sand'].some(k=>!finite(tank.quantities[k],0,100))||!validLayouts(tank.layouts))return false;
  const ex=s.exploration;
  if(!object(ex)||!integer(ex.stock,0,3)||!stamp(ex.stock_updated_at)||!optional(ex.has_explored,bool))return false;
- if(ex.active!==null&&ex.active!==undefined){const a=ex.active;if(!object(a)||!destinationIds.has(a.destination)||!stamp(a.started_at)||!stamp(a.ends_at)||!optional(a.first,bool)||!optional(a.demo,bool)||!optional(a.spot,x=>validExplorationSpot(a.destination,x)))return false;}
+ if(ex.active!==null&&ex.active!==undefined){const a=ex.active;if(!object(a)||!destinationIds.has(a.destination)||!stamp(a.started_at)||!stamp(a.ends_at)||!optional(a.first,bool)||!optional(a.first_species_id,id=>a.first===true&&[E.FIRST_EXPLORATION_SPECIES,E.LEGACY_FIRST_EXPLORATION_SPECIES].includes(id))||!optional(a.demo,bool)||!optional(a.spot,x=>validExplorationSpot(a.destination,x)))return false;}
  const day=s.daily;
  if(!object(day)||!text(day.date,32)||!integer(day.fed_count)||!integer(day.feed_bonus,0,3)||!integer(day.pet_count,0,10)||!object(day.fed_by_tank)||!optional(day.today_fish_claimed,bool))return false;
  if(Object.entries(day.fed_by_tank).some(([key,n])=>!safeId(key)||!integer(n,0,1000)))return false;

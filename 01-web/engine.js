@@ -19,6 +19,9 @@ export const BREED_NORMAL_INTERVAL=24*3600000;
 export const BREED_DEMO_INTERVAL=60000;
 export const DEMO_STOCK_INTERVAL=5000;
 export const HOUR=3600000;
+// Pin the encounter when a trip starts; older in-flight first trips keep their original fish.
+export const FIRST_EXPLORATION_SPECIES=idOfScientific('Trachurus japonicus');
+export const LEGACY_FIRST_EXPLORATION_SPECIES=idOfScientific('Amphiprion clarkii');
 // Gentle pacing: a compatible meal adds 35, while hunger now falls by 1/hour.
 export const SATIETY_DECAY_PER_HOUR=1;
 // A modest preference, not a guarantee: the 80/15/5 outcome split stays intact.
@@ -228,7 +231,7 @@ export function startExplore(s,id,now=Date.now(),spot=null){
  if(!d)return {ok:false,reason:'unknown'};if(!validExplorationSpot(id,spot))return {ok:false,reason:'spot'};if(ex.active)return {ok:false,reason:'active'};if(!canExplore(s,id))return {ok:false,reason:'locked'};if(ex.stock<=0)return {ok:false,reason:'stock'};
  if(ex.stock===3)ex.stock_updated_at=now;ex.stock--;const first=!ex.has_explored;
  const intro=IS_RELEASE&&first&&s.release_profile?.first_exploration_available===true,demo=demoEnabled(s);
- ex.active={destination:id,started_at:now,ends_at:now+explorationDuration(s,id),first,demo,...(intro?{intro:true}:{})};
+ ex.active={destination:id,started_at:now,ends_at:now+explorationDuration(s,id),first,demo,...(first?{first_species_id:FIRST_EXPLORATION_SPECIES}:{}),...(intro?{intro:true}:{})};
  if(IS_RELEASE&&s.release_profile)s.release_profile.first_exploration_available=false;
  if(spot)ex.active.spot=spot;ex.has_explored=true;s.tutorial.explore=true;logEvent(s,'explore_start',{destination:id,...(spot?{spot}:{}),demo,first},now);return {ok:true,active:ex.active};
 }
@@ -236,7 +239,7 @@ export function weightedPick(ids,rng=Math.random,weight=id=>poolWeight(BY_ID[id]
 export function explorationWeight(s,id){return poolWeight(BY_ID[id])*(s.dex.discovered.includes(id)?1:UNDISCOVERED_WEIGHT_MULTIPLIER);}
 export function finishExplore(s,now=Date.now(),rng=Math.random){
  const ex=s.exploration,a=ex.active;if(!a||now<a.ends_at)return null;ex.active=null;let result;
- if(a.first){const id=idOfScientific('Amphiprion clarkii');result=discover(s,id,'first_exploration',now,rng,discoveryRoom(s,BY_ID[id]));}
+ if(a.first){const id=a.first_species_id??LEGACY_FIRST_EXPLORATION_SPECIES;result=discover(s,id,'first_exploration',now,rng,discoveryRoom(s,BY_ID[id]));}
  else {const roll=rng();if(roll<.8){const selected=explorationPool(a.destination,a.spot),pool=selected.length?selected:(POOLS[a.destination]||POOLS.coast),id=weightedPick(pool,rng,id=>explorationWeight(s,id));result=discover(s,id,'explore',now,rng,discoveryRoom(s,BY_ID[id]));}
   else if(roll<.95){s.materials++;result={ok:true,type:'material',amount:1};}
   else {const options=['rock','sand'].filter(x=>!s.tank.inventory.includes(x));if(options.length){const decor=options[Math.min(options.length-1,Math.floor(rng()*options.length))];s.tank.inventory.push(decor);result={ok:true,type:'decor',decor};}else{s.materials++;result={ok:true,type:'material',amount:1};}}

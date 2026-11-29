@@ -2,7 +2,7 @@
 
 この変更は**公開用の設定を用意するPR**です。作成しただけでは公開されません。Pagesの有効化、PRのマージ、実際のデプロイは別の操作です。
 
-対象リポジトリ：`koki-ota0/night-aquarium`。標準設定での公開先は **https://koki-ota0.github.io/night-aquarium/** の予定です。デプロイ成功を確認するまでは公開済みURLとして扱わないでください。
+対象リポジトリ：`kokilux/night-aquarium`。標準設定での公開先は **https://kokilux.github.io/night-aquarium/** です。デプロイ成功を確認するまでは公開済みURLとして扱わないでください。
 
 ## 公開する手順（承認後に実施）
 
@@ -22,7 +22,7 @@
 
 - `main` 向けPRではテストとビルドだけを実行し、公開はしません。
 - `main` への関連ファイルのpush、または `main` 上の手動実行で、検証成功後にのみ公開します。
-- Node.js 22 / lockfile を使い、`npm test` → `npm run build:pages` → `npm run test:pages` を実行します。ブラウザ試験用ChromiumはCIで導入します。
+- Node.js 22 / lockfile を使い、`npm test` → `npm run balance:check` → `npm run build:pages` → `npm run test:pages` → `npm run test:webgl` → `npm run test:backup` の順に実行します。ブラウザ試験用ChromiumはCIで導入します。
 - 公開権限（`pages: write` / `id-token: write`）は `deploy` ジョブだけに付けます。PRのビルドには付けません。Actionsは確認した公式リリースのコミットSHAに固定しています。
 - `01-web/dist/` だけをPages artifactとしてアップロードします。リポジトリ全体や `01-web/` 全体はアップロードしません。公開用ブランチや外部サービスのAPIキーは不要です。
 

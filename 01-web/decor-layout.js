@@ -1,12 +1,11 @@
 // Per-room and per-water, purely visual arrangement. Item counts remain in
 // tank.quantities and therefore keep their existing evolution semantics.
-import {ROOMS,parseTankId} from './catalog.js';
+import {parseTankId} from './catalog.js';
 
 export const DECOR_TYPES=['plants','rock','sand'];
 export const DECOR_MAX={plants:5,rock:3,sand:3};
 export const LAYOUT_BOUNDS={minX:-5.4,maxX:5.4,minZ:-2.7,maxZ:2.7};
 const WATER=new Set(['marine','fresh','brackish']);
-const ROOM=new Set(ROOMS.map(r=>r.id));
 const DEFAULTS={
  plants:[[-5.1,-1.5],[-4.1,-2.1],[-2.6,-2.7],[1.7,-1.5],[3.2,-2.1]],
  rock:[[-4.8,-1.8],[-1.8,-2.6],[4.3,-1.4]],

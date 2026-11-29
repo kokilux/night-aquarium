@@ -7,8 +7,8 @@ import {validExplorationSpot} from './exploration-spots.js';
 import {LAYOUT_BOUNDS,validLayoutScope,validDecorSlot} from './decor-layout.js';
 
 export const MAX_IMPORT_BYTES=5*1024*1024;
-// 190 current animal species × 6 + environments + archived old individuals
-// can exceed the previous 1,500 limit. Keep room for both generations.
+// Room enough for the current exhibit animals plus environment species and
+// archived old individuals with their retired IDs.
 export const MAX_SAVED_INSTANCES=4096;
 const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const finite=(n,min=-1e15,max=1e15)=>typeof n==='number'&&Number.isFinite(n)&&n>=min&&n<=max;

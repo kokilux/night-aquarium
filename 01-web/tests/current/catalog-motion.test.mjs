@@ -112,7 +112,7 @@ test('checked-in catalogue matches all 200 curated identities, shape, movement a
  const lines=fs.readFileSync(new URL('../../data/real-species-curation.tsv',import.meta.url),'utf8').split(/\r?\n/).filter(x=>x&&!x.startsWith('#'));
  assert.equal(lines.length,200);
  for(let i=0;i<lines.length;i++){
-  const [id,name,scientific,zone,shape,motion,size,cm,color,pattern,accent,feature]=lines[i].split('|'),sp=CATALOG[i];
+  const [id,name,scientific,_zone,shape,motion,size,cm,color,pattern,accent,feature]=lines[i].split('|'),sp=CATALOG[i];
   assert.deepEqual([sp.id,sp.name,sp.scientific,sp.shape,sp.motion,sp.design.pattern],[id,name,scientific,shape,motion,pattern]);
   if(!['Heterodontus japonicus','Rhincodon typus','Mobula birostris','Pterois lunulata','Chromodoris annae'].includes(scientific))assert.equal(sp.feature,feature+'。');else assert.ok(sp.feature.length>5);
   assert.equal(sp.tint,parseInt(color,16));assert.equal(sp.design.accent,parseInt(accent,16));assert.equal(sp.sizeClass,size==='env'?null:size);if(size!=='env')assert.equal(sp.referenceCm,Number(cm));

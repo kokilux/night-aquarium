@@ -36,7 +36,7 @@ export class PreviewBackup{
   try{
    const response=await this.request({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'read'})});
    if([404,405,501].includes(response.status)){this.status='local';this.emit();return;}
-   if(!response.ok)throw Error('backup unavailable');
+   if(!response.ok){const failed=await response.json().catch(()=>null);if(response.status===503&&failed?.error==='protected-backup'){this.status='blocked';this.emit();return;}throw Error('backup unavailable');}
    const body=await response.json();
    if(body?.exists===false&&body.revision===0){
     this.revision=0;this.remote=null;this.dirty=!!this.hasLocal();this.writeMeta(0,this.dirty);this.status='ready';this.emit();if(this.dirty)this.schedule();return;
@@ -69,7 +69,7 @@ export class PreviewBackup{
   try{
    const response=await this.request({method:'POST',headers:{'Content-Type':'application/json'},body,keepalive:new TextEncoder().encode(body).length<60000});
    if(response.status===409){const remote=this.validateRemote(await response.json());if(!remote)throw Error('invalid conflict');this.remote=remote;this.status='conflict';this.emit();return;}
-   if(!response.ok)throw Error('backup write failed');
+   if(!response.ok){const failed=await response.json().catch(()=>null);if(response.status===503&&failed?.error==='protected-backup'){this.status='blocked';this.emit();return;}throw Error('backup write failed');}
    const ack=await response.json();if(!Number.isSafeInteger(ack?.revision)||ack.revision!==this.revision+1||!Number.isFinite(ack.savedAt))throw Error('invalid ack');
    this.revision=ack.revision;this.savedAt=ack.savedAt;this.dirty=this.seq!==seq;this.writeMeta(this.revision,this.dirty);
   }catch(_){this.status='offline';}finally{this.busy=false;this.emit();if(this.status==='ready'&&this.dirty)this.schedule();}

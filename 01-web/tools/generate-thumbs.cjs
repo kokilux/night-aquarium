@@ -1,6 +1,6 @@
 // Render every *current* species model. The transient server exists only during
 // this one-shot command and never touches the user's preview-save endpoint.
-const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),path=require('path'),{build}=require('esbuild');
+const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),{build}=require('esbuild');
 (async()=>{
  await build({entryPoints:['tools/thumb-render.js'],bundle:true,format:'iife',outfile:'tools/thumb-render.bundle.js',target:['es2020'],legalComments:'none'});
  const server=http.createServer((req,res)=>{

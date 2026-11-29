@@ -41,12 +41,20 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Run unit and packaging tests
         run: npm test
+      - name: Lint
+        run: npm run lint
+      - name: Check exploration balance model
+        run: npm run balance:check
       - name: Build allowlisted Pages files
         run: npm run build:pages
       - name: Install test browser
         run: npx playwright install --with-deps chromium
       - name: Check project-path hosting and offline startup
         run: npm run test:pages
+      - name: Check WebGL startup and context-loss lifecycle
+        run: npm run test:webgl
+      - name: Check preview backup save, conflict and corruption protection
+        run: npm run test:backup
       - name: Upload public files only
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:

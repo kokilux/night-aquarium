@@ -5,12 +5,13 @@
     "build": "node build.mjs",
     "build:pages": "npm run build && node tools/package-pages.mjs",
     "test": "node --test tests/current/*.test.mjs",
+    "lint": "eslint .",
     "test:pages": "node tests/current/pages.e2e.cjs",
     "test:e2e": "node tests/current/habitats-214.e2e.cjs && node tests/current/aquarium-218.e2e.cjs",
+    "test:e2e:all": "npm run test:e2e && node tests/current/redesign-221.e2e.cjs && node tests/current/redesign-224.e2e.cjs && node tests/current/redesign-225.e2e.cjs && node tests/current/redesign-226.e2e.cjs && node tests/current/redesign-227.e2e.cjs && node tests/current/redesign-227-feeding.e2e.cjs && node tests/current/redesign-228.e2e.cjs && node tests/current/redesign-229.e2e.cjs && node tests/current/expansion-220.e2e.cjs && node tests/current/penguins-222.e2e.cjs && node tests/current/voxel-journey.e2e.cjs",
     "test:webgl": "node tests/current/webgl-startup.e2e.cjs && node tests/current/webgl-lifecycle.e2e.cjs",
     "thumbs": "node tools/generate-thumbs.cjs",
     "balance:check": "node tools/balance-check.mjs",
-    "test:upgrade": "node tests/current/upgrade.e2e.cjs && node tests/current/cross-origin.e2e.cjs && node tests/current/upgrade-27.e2e.cjs && node tests/current/upgrade-28.e2e.cjs && node tests/current/upgrade-29.e2e.cjs && node tests/current/upgrade-210.e2e.cjs && node tests/current/upgrade-211.e2e.cjs && node tests/current/cross-origin-211.e2e.cjs && node tests/current/upgrade-212.e2e.cjs",
     "start": "node preview-server.mjs",
     "test:backup": "node tests/current/preview-backup.e2e.cjs",
     "care:docs": "node tools/generate-real-docs.mjs"
@@ -18,11 +19,17 @@
   "keywords": [],
   "license": "UNLICENSED",
   "description": "Offline-ready browser prototype of Yoru no Suizokukan",
-  "dependencies": {
+  "type": "module",
+  "private": true,
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "esbuild": "^0.28.2",
+    "eslint": "^10.16.0",
+    "globals": "^17.14.0",
     "playwright": "^1.64.1",
     "three": "^0.186.1"
   },
-  "type": "module",
-  "private": true
+  "engines": {
+    "node": ">=20"
+  }
 }

@@ -1,9 +1,9 @@
 // A read-only demonstration of missing species. These entries are display
 // objects, never fish_instances: real discoveries, UIDs and care are untouched.
 import {CATALOG,BY_ID,preferredRoom,POOLS,parseTankId} from './catalog.js';
-import {waterGroup,displayRoom,fishSection} from './engine.js';
+import {demoEnabled,waterGroup,displayRoom,fishSection} from './engine.js';
 
-export function showcaseEnabled(state){return !!state.settings?.demo&&state.settings.demo_showcase!==false;}
+export function showcaseEnabled(state){return demoEnabled(state)&&state.settings.demo_showcase!==false;}
 export function showcaseRoom(species){if(species.scientific==='Phoca vitulina')return 'estuary-north';if(species.water==='fresh'&&POOLS.lake.includes(species.id))return 'lake';return preferredRoom(species);}
 export function showcaseSamples(state){
  if(!showcaseEnabled(state))return [];

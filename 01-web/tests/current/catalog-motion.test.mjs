@@ -86,9 +86,9 @@ test('search and five size filters distinguish unknowns without modifying state'
  E.discover(s,idOfScientific('Orcinus orca'),'test',t,rng);assert.equal(P.filterCatalog(s,{size:'giant'}).length,1);assert.equal(P.filterCatalog(s,{query:'００１'}).length,1);
 });
 
-test('first exploration guarantees a real clownfish and awards depend only on current species',()=>{
+test('first exploration guarantees a real horse mackerel and awards depend only on current species',()=>{
  const s=E.createInitial(t);s.dex.discovered=['sp_030','sp_039','legacy_basic_01'];assert.equal(E.currentDiscoveredCount(s),0);assert.equal(E.archivedDiscoveryCount(s),3);
- assert.ok(E.startExplore(s,'open-ocean',t).ok);const r=E.refresh(s,t+30000,rng).result;assert.equal(r.id,idOfScientific('Amphiprion clarkii'));assert.equal(E.currentDiscoveredCount(s),1);assert.equal(s.fish_instances.length,1);
+ assert.ok(E.startExplore(s,'open-ocean',t).ok);const r=E.refresh(s,t+30000,rng).result;assert.equal(r.id,idOfScientific('Trachurus japonicus'));assert.equal(E.currentDiscoveredCount(s),1);assert.equal(s.fish_instances.length,1);
  for(const x of CATALOG.slice(1,10))E.discover(s,x.id,'test',t+30000,rng);assert.equal(E.currentDiscoveredCount(s),10);assert.ok(s.dex.awards.includes(10));
 });
 

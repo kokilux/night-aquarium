@@ -1,24 +1,25 @@
-# 退役したブラウザE2E（2026-11-29退役）
+# 退役したブラウザE2E（履歴資料）
 
-ここに置いた `.e2e.cjs` は、**現行ソースでは正常に完走できない**ことを確認したうえで、参考資料として保管しているブラウザ試験です。`npm test`・CI・`package.json` のどのスクリプトからも実行されません。
+ここに置いた `.e2e.cjs` は、現在と異なるUI・固定の旧配布物・外部ZIPを前提とする参考資料です。コードは保管しますが、`npm test`・CI・`package.json` のスクリプトからは実行しません。過去の実行記録を現行の動作保証へ読み替えないでください。
 
-## 退役理由（ファイル別）
+## 退役理由
 
 | ファイル群 | 理由 |
 | --- | --- |
-| `exhibits` / `spots-ocean` / `tank-placement` | 旧「展示室つきの大水槽（current）＋展示区画タブ（冷たい海／暖かい海／大型／レビュー）」構成を前提とします。展示区画（`[data-action=exhibit-section]`）は 2.21 の再設計で廃止され、`[data-room=current]`・`[data-room=estuary]` の部屋カードも存在しません。セレクターだけの問題ではなく、試験の前提UIが消滅しています。 |
-| `feeding-material.e2e.cjs` | `REDESIGN_227_REVIEW.md` が「現行の自動移行後は成立しません」と明記していた旧配置前提の餌試験。`[data-action=toggle-tank-tools]`（2.29で廃止）にも依存します。 |
-| `web-2.8.e2e.cjs` | 2.8世代の試験。`[data-action=dex-size]`、200体表示、`sp_060` など現行図鑑（296種・番号維持）と一致しない前提です。 |
-| `size-journey.e2e.cjs` | `[data-action=toggle-tank-tools]`（削除済み）と `[data-action=size-compare-mode]`（現行は `open-size-compare` モーダル）に依存します。 |
-| `upgrade*.e2e.cjs` / `cross-origin*.e2e.cjs` | 当時の生成物の Service Worker キャッシュ名（`night-aquarium-v8`〜`v16`）を直接待ち合わせるリリース固定試験です。現行の `sw.js` は `npm run build` が `sw.template.js` と package.json のバージョンから生成するため（`night-aquarium-v<バージョン>` 形式）、キャッシュ待ち自体が成立しません。加えて旧プロジェクトZIP（`OLD_ROOT`）が別途必要でした。 |
+| `exhibits` / `spots-ocean` / `tank-placement` | 旧 `current` 大水槽と展示区画タブを前提。現行の独立した14展示室とは異なり、単にセレクターを貼り戻すことはできません。 |
+| `feeding-material` / `size-journey` | 廃止された `toggle-tank-tools`、旧配置、旧サイズ比較UI等に依存。現在の給餌・モーダル操作とは異なります。 |
+| `web-2.8` | 当時の種数・分類・モデルとUIを固定したリリース固有の試験。 |
+| `upgrade*` / `cross-origin*` | 旧 `night-aquarium-v8`〜`v16` の固定キャッシュ名と別途用意する `OLD_ROOT` のZIPに依存。現在のスコープ・内容リビジョン付きキャッシュを待つ試験ではありません。 |
 
-## 代わりに現行で何が検証されているか
+## 現在の代替
 
-- 旧セーブの自動移行・同定・保管：`tests/current/archive-migration.test.mjs`、`care-transfer.test.mjs`、`preview-backup.test.mjs`（Node単体、`npm test` で常時実行）。
-- 単体HTMLのオフライン起動・保存・表示ページ：`tests/current/pages.e2e.cjs`（CI）、`habitats-214.e2e.cjs`、`aquarium-218.e2e.cjs`（`npm run test:e2e`、要Chromium）。
-- 図鑑・検索・番号・分類・2.29の10種：`expansion-*.test.mjs`、`redesign-*.test.mjs`（`npm test`）。
-- バックアップの競合・復元・破損保護：`preview-backup.e2e.cjs`（`npm run test:backup`、要Chromium）、`webgl-renderer.test.mjs`（Node単体）。
+- **保存スキーマの移行・別オリジンJSON移行・オフライン**：`tests/current/supported-migration.test.mjs`、`supported-upgrade.e2e.cjs`。静的な合成fixtureと実際の現行デモ／通常成果物を使い、UID・名前・サイズ・時刻・配置・保管・未読処理・元データ・取り消しを確認。外部ZIPは不要です。
+- **PWA更新・複数スコープの分離**：`service-worker.test.mjs` / `service-worker.e2e.cjs`。別アプリのキャッシュを維持し、同じアプリバージョンでも内容更新を検出します。
+- **旧個体の保管・同定の境界**：`archive-migration.test.mjs`、`care-transfer.test.mjs`、`import-collections.test.mjs`。
+- **展示・検索・番号・給餌・探索ジオラマ**：`npm run test:e2e:all` の現在対応する13試験、`test:webgl`。古いファイル名の一部は残っていますが、現行UIと描画で再実行します。
+- **保存UIと復旧**：`test:release`、Chromium/WebKitの `test:portable`。WebKit試験は意図的にWebGLを拒否し、実機GPUの合格にはしません。
+- **任意の開発バックアップ**：認証を使う `test:backup` とサーバー単体試験。実際の `preview-data/` を使いません。
 
-## 復活が必要な場合
+現行の対応範囲とコマンドは [セーブ互換性](../../docs/SAVE_COMPATIBILITY.md)、[開発ガイド](../../README.md)、[検証案内](../../VERIFICATION.md) を参照してください。
 
-ブラウザを用意し、現行セレクターと待機条件に書き換えたうえで、対象バージョンの検証を新規にやり直してください。過去のセレクターをそのまま貼り戻しても完走しません。Service Worker のキャッシュ名は `night-aquarium-v<package.jsonのversion>` 由来になるよう変更済みです（`sw.js` 参照）。
+当時のHTML実装自体を再試験する必要がある場合は、対象を明示して隔離試験を別途用意してください。ここにある旧セレクターやキャッシュ名を現在のCIへ無条件で戻したり、実プレイヤーのセーブをfixtureに使ったりしないでください。

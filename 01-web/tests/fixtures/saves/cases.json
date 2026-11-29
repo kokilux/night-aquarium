@@ -1,0 +1,52 @@
+[
+  {
+    "file": "normal-schema-1.json",
+    "version": "v3",
+    "key": "yoru_aquarium_save_v3",
+    "species": [
+      "legacy_basic_01",
+      "legacy_basic_03"
+    ],
+    "rooms": [
+      "current",
+      "current"
+    ],
+    "destination": "open-ocean",
+    "original": "legacy"
+  },
+  {
+    "file": "normal-schema-2.json",
+    "version": "v4",
+    "key": "yoru_aquarium_save_v4",
+    "species": [
+      "real_170",
+      "sp_039",
+      "sp_030"
+    ],
+    "rooms": [
+      "reef",
+      "current",
+      "current"
+    ],
+    "destination": "river",
+    "original": "previous"
+  },
+  {
+    "file": "normal-schema-3.json",
+    "version": "v5",
+    "key": "yoru_aquarium_save_v5",
+    "species": [
+      "real_077",
+      "real_170",
+      "sp_039",
+      "future_test_777"
+    ],
+    "rooms": [
+      "cold-sea",
+      "breed:reef:1",
+      "current",
+      "current"
+    ],
+    "destination": "coastal"
+  }
+]

@@ -1,9 +1,13 @@
 // Validate untrusted files before they can replace local data. An import is
 // prepared on a clone, never on the live state. No network or cloud is involved.
 import * as E from './engine.js';
+import {IS_RELEASE} from './app-profile.js';
+import {normalSaveIssue} from './normal-save-policy.js';
+import {MAX_PENDING_EVENTS,PENDING_SUMMARY_TYPES} from './pending-events.js';
 import {BY_ID,ROOMS,DESTINATIONS,parseTankId} from './catalog.js';
 import {FOOD_BY_ID} from './care-profiles.js';
 import {validExplorationSpot} from './exploration-spots.js';
+import {LEGACY_EXPLORATION_DESTINATIONS} from './exploration-policy.js';
 import {LAYOUT_BOUNDS,validLayoutScope,validDecorSlot} from './decor-layout.js';
 
 export const MAX_IMPORT_BYTES=5*1024*1024;
@@ -18,17 +22,20 @@ const text=(x,max=200)=>typeof x==='string'&&x.length<=max;
 // Prototype names must not be accepted as dictionary keys in the old engine.
 const safeId=x=>text(x,150)&&x.length>0&&/^[A-Za-z0-9_\-:.]+$/.test(x)&&!(x in Object.prototype);
 const listOf=(a,test,max)=>Array.isArray(a)&&a.length<=max&&a.every(test);
-const roomIds=new Set([...ROOMS.map(x=>x.id),'current','beach','river','estuary']),destinationIds=new Set([...DESTINATIONS.map(x=>x.id),'coast','fresh','cold-sea','warm-sea','large-cold-sea','large-warm-sea','beach','reef','estuary-tropical','estuary-north']),lights=new Set(['moon','warm','blue']);
+const roomIds=new Set([...ROOMS.map(x=>x.id),'current','beach','river','estuary']),destinationIds=new Set([...DESTINATIONS.map(x=>x.id),...Object.keys(LEGACY_EXPLORATION_DESTINATIONS)]),lights=new Set(['moon','warm','blue']);
 const validTankId=x=>!!parseTankId(x)||roomIds.has(x);
 const bool=x=>typeof x==='boolean';
 const has=(obj,key)=>Object.prototype.hasOwnProperty.call(obj,key);
 const stamp=x=>finite(x);
+// These retired display scopes are inert records, never offered as editable
+// current rooms. Keeping their coordinates is part of the supported migration.
+const archivedLayoutScope=(room,water)=>room==='current'&&['marine','fresh','brackish'].includes(water)||room==='estuary'&&water==='brackish';
 function validLayouts(layouts){
- // Keep all old scopes as well as the two new rooms; obsolete water scopes are
- // still valid historical layout data and must survive import/export.
+ // Keep explicitly supported old scopes without admitting arbitrary names or
+ // weakening slot, position, rotation and collection-size validation.
  if(!object(layouts)||Object.keys(layouts).length>ROOMS.length*3)return false;
  for(const [scope,items] of Object.entries(layouts)){
-  const parts=scope.split(':');if(parts.length!==2||!validLayoutScope(parts[0],parts[1])||!object(items)||Object.keys(items).length>11)return false;
+  const parts=scope.split(':');if(parts.length!==2||!(validLayoutScope(parts[0],parts[1])||archivedLayoutScope(parts[0],parts[1]))||!object(items)||Object.keys(items).length>11)return false;
   for(const [slot,p] of Object.entries(items)){
    const m=/^(plants|rock|sand):(\d+)$/.exec(slot);if(!m||!validDecorSlot(m[1],Number(m[2]))||!object(p))return false;
    if(!finite(p.x,LAYOUT_BOUNDS.minX,LAYOUT_BOUNDS.maxX)||!finite(p.z,LAYOUT_BOUNDS.minZ,LAYOUT_BOUNDS.maxZ)||!integer(p.rotation,0,315)||p.rotation%45!==0)return false;
@@ -63,6 +70,23 @@ function validFish(f){
  }
  return true;
 }
+function validPending(p){
+ if(!object(p)||!text(p.type,60))return false;
+ if(p.type==='summary')return object(p.counts)&&Object.keys(p.counts).length>0&&Object.entries(p.counts).every(([key,n])=>PENDING_SUMMARY_TYPES.includes(key)&&integer(n,1,Number.MAX_SAFE_INTEGER));
+ return optional(p.spot,x=>destinationIds.has(p.destination)&&validExplorationSpot(p.destination,x))&&optional(p.threshold,x=>integer(x,0,300))&&optional(p.result,x=>object(x)&&optional(x.id,safeId)&&optional(x.uid,safeId)&&optional(x.type,y=>text(y,60)));
+}
+function validBreedingTanks(tanks){
+ return listOf(tanks,t=>object(t)&&safeId(t.id)&&!!parseTankId(t.id)?.breeding&&parseTankId(t.id).habitat===t.habitat&&text(t.name,24)&&t.name.length>0&&t.name===t.name.trim(),E.MAX_BREEDING_TANKS)&&new Set(tanks.map(t=>t.id)).size===tanks.length;
+}
+function validTankViews(views,tanks=[]){
+ if(!object(views)||Object.keys(views).length>100)return false;
+ for(const [key,v] of Object.entries(views)){
+  if(!validTankId(key)||!object(v)||!Array.isArray(v.pages)||v.pages.length>1000||!optional(v.active,n=>integer(n,0,Math.max(0,v.pages.length-1))))return false;
+  if(parseTankId(key)?.breeding&&!tanks.some(t=>t.id===key))return false;
+  if(v.pages.some(pg=>!listOf(pg,safeId,E.MAX_DISPLAY_PER_PAGE)))return false;
+ }
+ return true;
+}
 function validState(s){
  if(!E.validSave(s)||!integer(s.next_fish_id)||!integer(s.materials)||!bool(s.started)||!optional(s.last_seen,stamp))return false;
  if(!listOf(s.fish_instances,validFish,MAX_SAVED_INSTANCES)||new Set(s.fish_instances.map(f=>f.uid)).size!==s.fish_instances.length)return false;
@@ -77,7 +101,7 @@ function validState(s){
  if(['plants','rock','sand'].some(k=>!finite(tank.quantities[k],0,100))||!validLayouts(tank.layouts))return false;
  const ex=s.exploration;
  if(!object(ex)||!integer(ex.stock,0,3)||!stamp(ex.stock_updated_at)||!optional(ex.has_explored,bool))return false;
- if(ex.active!==null&&ex.active!==undefined){const a=ex.active;if(!object(a)||!destinationIds.has(a.destination)||!stamp(a.started_at)||!stamp(a.ends_at)||!optional(a.first,bool)||!optional(a.demo,bool)||!optional(a.spot,x=>validExplorationSpot(a.destination,x)))return false;}
+ if(ex.active!==null&&ex.active!==undefined){const a=ex.active;if(!object(a)||!destinationIds.has(a.destination)||!stamp(a.started_at)||!stamp(a.ends_at)||!optional(a.first,bool)||!optional(a.first_species_id,id=>a.first===true&&[E.FIRST_EXPLORATION_SPECIES,E.LEGACY_FIRST_EXPLORATION_SPECIES].includes(id))||!optional(a.demo,bool)||!optional(a.spot,x=>validExplorationSpot(a.destination,x)))return false;}
  const day=s.daily;
  if(!object(day)||!text(day.date,32)||!integer(day.fed_count)||!integer(day.feed_bonus,0,3)||!integer(day.pet_count,0,10)||!object(day.fed_by_tank)||!optional(day.today_fish_claimed,bool))return false;
  if(Object.entries(day.fed_by_tank).some(([key,n])=>!safeId(key)||!integer(n,0,1000)))return false;
@@ -86,12 +110,11 @@ function validState(s){
  if(!object(s.tutorial)||['explore','discover','pet'].some(k=>!bool(s.tutorial[k])))return false;
  if(!object(s.breeding)||!bool(s.breeding.partnerGiftUsed)||!object(s.breeding.timers))return false;
  if(Object.entries(s.breeding.timers).some(([key,t])=>!text(key,500)||!object(t)||!safeId(t.male)||!safeId(t.female)||!stamp(t.next_at)||!finite(t.interval,1)||!bool(t.demo)||!optional(t.last_result,x=>x===null||['birth','rest','hungry','full','tank_full'].includes(x))))return false;
- if(!listOf(s.pending,p=>object(p)&&text(p.type,60)&&optional(p.spot,x=>destinationIds.has(p.destination)&&validExplorationSpot(p.destination,x))&&optional(p.threshold,x=>integer(x,0,300))&&optional(p.result,x=>object(x)&&optional(x.id,safeId)&&optional(x.uid,safeId)&&optional(x.type,y=>text(y,60))),500))return false;
+ if(!listOf(s.pending,validPending,MAX_PENDING_EVENTS))return false;
  if(!listOf(s.events,x=>object(x),1000))return false;
  if(s.previous!==undefined&&(!object(s.previous)||!optional(s.previous.notice,bool)||!optional(s.previous.original,object)))return false;
  if(s.legacy!==undefined){const l=s.legacy;if(!object(l)||!optional(l.notice,bool)||!optional(l.original,object)||!optional(l.originalDiscovered,x=>integer(x))||!optional(l.officialMatched,x=>integer(x))||!optional(l.legacyInstances,x=>integer(x)))return false;}
- if(s.breeding_tanks!==undefined&&!listOf(s.breeding_tanks,t=>object(t)&&!!parseTankId(t.id)?.breeding&&parseTankId(t.id).habitat===t.habitat&&text(t.name||'',100),5))return false;
- if(s.tank_views!==undefined){if(!object(s.tank_views)||Object.keys(s.tank_views).length>100)return false;for(const [key,v] of Object.entries(s.tank_views)){if(!validTankId(key)||!object(v)||!Array.isArray(v.pages)||v.pages.length>1000||!integer(v.active||0,0,100000))return false;for(const pg of v.pages)if(!listOf(pg,safeId,20))return false;}}
+ if(!validBreedingTanks(s.breeding_tanks)||!validTankViews(s.tank_views,s.breeding_tanks))return false;
  return true;
 }
 
@@ -104,11 +127,16 @@ export function prepareImport(input,now=Date.now()){
   // normalizeSave is intentionally forgiving for old local saves. For an
   // untrusted file do not silently discard malformed collections instead.
   if(!optional(raw.pending,Array.isArray)||!optional(raw.events,Array.isArray)||!optional(raw.dex.stages_recorded,object)||!optional(raw.dex.synergies,Array.isArray)||!optional(raw.dex.moments,Array.isArray)||!optional(raw.dex.awards,Array.isArray))return {ok:false,reason:'format'};
+  if(raw.pending&&(raw.pending.length>10_000||!raw.pending.every(validPending)))return {ok:false,reason:'format'};
+  // Missing collections belong to documented pre-2.14 saves. Present-but-invalid
+  // data must not be filtered, truncated or replaced by normalizeSave.
+  if(!optional(raw.breeding_tanks,validBreedingTanks)||!optional(raw.tank_views,v=>validTankViews(v,raw.breeding_tanks||[])))return {ok:false,reason:'format'};
   if(raw.tank&&(!optional(raw.tank.decor,Array.isArray)||!optional(raw.tank.inventory,Array.isArray)||!optional(raw.tank.quantities,object)||!optional(raw.tank.layouts,object)))return {ok:false,reason:'format'};
   if(!optional(raw.welcome_back,x=>x===null||object(x)))return {ok:false,reason:'format'};
   if(raw.daily&&!optional(raw.daily.fed_by_tank,object))return {ok:false,reason:'format'};
   if(raw.breeding&&!optional(raw.breeding.timers,object))return {ok:false,reason:'format'};
   if(raw.fish_instances.some(f=>!optional(f.parents,Array.isArray)||!optional(f.light_seen,Array.isArray)||!optional(f.care,object)||(f.care&&!optional(f.care.journal,Array.isArray))))return {ok:false,reason:'format'};
+  if(IS_RELEASE){const issue=normalSaveIssue(raw);if(issue)return {ok:false,reason:issue};}
   let state,version;
   if(E.validSave(raw)){version='v5';state=E.normalizeSave(raw,now);}
   else if(E.validPrevious(raw)){version='v4';state=E.migratePrevious(raw,now);}

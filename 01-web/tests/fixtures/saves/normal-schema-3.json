@@ -1,0 +1,263 @@
+{
+  "schema_version": 3,
+  "game": "yoru-aquarium-web-3",
+  "started": true,
+  "last_seen": 1700000000000,
+  "next_fish_id": 4,
+  "fish_instances": [
+    {
+      "uid": "fixture_s3_live",
+      "species_id": "real_077",
+      "room": "cold-sea",
+      "growth": 25,
+      "size": 1.07,
+      "hue_shift": 0.01,
+      "nickname": "合成テスト fixture_s3_live",
+      "obtained_at": 1699913600000,
+      "growth_updated_at": 1700000000000,
+      "affinity": 3,
+      "placed": true,
+      "light_seen": [
+        "moon"
+      ],
+      "sex": "female",
+      "stage": 0,
+      "care": {
+        "satiety": 70,
+        "satiety_at": 1700000000000,
+        "last_food": null,
+        "meals": 2,
+        "journal": [
+          {
+            "at": 1699996400000,
+            "text": "合成された観察記録"
+          }
+        ]
+      }
+    },
+    {
+      "uid": "fixture_s3_reef",
+      "species_id": "real_170",
+      "room": "breed:reef:1",
+      "growth": 25,
+      "size": 1.07,
+      "hue_shift": 0.01,
+      "nickname": "合成テスト fixture_s3_reef",
+      "obtained_at": 1699913600000,
+      "growth_updated_at": 1700000000000,
+      "affinity": 3,
+      "placed": true,
+      "light_seen": [
+        "moon"
+      ],
+      "sex": "female",
+      "stage": 0,
+      "care": {
+        "satiety": 70,
+        "satiety_at": 1700000000000,
+        "last_food": null,
+        "meals": 2,
+        "journal": [
+          {
+            "at": 1699996400000,
+            "text": "合成された観察記録"
+          }
+        ]
+      }
+    },
+    {
+      "uid": "fixture_s3_archive",
+      "species_id": "sp_039",
+      "room": "current",
+      "growth": 68,
+      "size": 1.07,
+      "hue_shift": 0.01,
+      "nickname": "合成テスト fixture_s3_archive",
+      "obtained_at": 1699913600000,
+      "growth_updated_at": 1700000000000,
+      "affinity": 3,
+      "placed": true,
+      "light_seen": [
+        "moon"
+      ],
+      "custom_legacy_note": {
+        "memory": "この項目も残す"
+      }
+    },
+    {
+      "uid": "fixture_s3_unknown",
+      "species_id": "future_test_777",
+      "room": "current",
+      "growth": 52,
+      "size": 1.07,
+      "hue_shift": 0.01,
+      "nickname": "合成テスト fixture_s3_unknown",
+      "obtained_at": 1699913600000,
+      "growth_updated_at": 1700000000000,
+      "affinity": 3,
+      "placed": true,
+      "light_seen": [
+        "moon"
+      ]
+    }
+  ],
+  "dex": {
+    "discovered": [
+      "real_077",
+      "real_170",
+      "sp_039",
+      "future_test_777"
+    ],
+    "stages_recorded": {
+      "real_077": [
+        0
+      ],
+      "real_170": [
+        0
+      ],
+      "sp_039": [
+        0,
+        1
+      ]
+    },
+    "synergies": [],
+    "awards": [],
+    "moments": []
+  },
+  "tank": {
+    "light": "moon",
+    "decor": [
+      "plants"
+    ],
+    "inventory": [
+      "plants",
+      "rock"
+    ],
+    "layouts": {
+      "current:marine": {
+        "plants:0": {
+          "x": 1.5,
+          "z": -1,
+          "rotation": 45
+        }
+      },
+      "cold-sea:marine": {
+        "plants:0": {
+          "x": -2,
+          "z": 1,
+          "rotation": 90
+        }
+      },
+      "estuary:brackish": {
+        "rock:0": {
+          "x": 0,
+          "z": -1,
+          "rotation": 0
+        }
+      }
+    },
+    "quantities": {
+      "plants": 2,
+      "rock": 1,
+      "sand": 0
+    }
+  },
+  "exploration": {
+    "stock": 2,
+    "stock_updated_at": 1700000000000,
+    "active": {
+      "destination": "coastal",
+      "started_at": 1700000000000,
+      "ends_at": 1700014400000,
+      "first": false,
+      "demo": false
+    },
+    "has_explored": true
+  },
+  "daily": {
+    "date": "2023-11-14",
+    "fed_count": 0,
+    "feed_bonus": 0,
+    "pet_count": 0,
+    "today_fish_claimed": false,
+    "fed_by_tank": {}
+  },
+  "materials": 7,
+  "tutorial": {
+    "explore": true,
+    "discover": true,
+    "pet": true
+  },
+  "settings": {
+    "demo": false,
+    "demo_showcase": false,
+    "bgm": false,
+    "sfx": true,
+    "brightness": "normal",
+    "text_size": "normal",
+    "colorblind": false
+  },
+  "pending": [
+    {
+      "type": "evolution",
+      "result": {
+        "ok": true,
+        "type": "fish",
+        "id": "sp_039",
+        "uid": "fixture_s3_archive"
+      }
+    },
+    {
+      "type": "award",
+      "threshold": 10
+    }
+  ],
+  "events": [
+    {
+      "name": "fixture_created",
+      "origin": "test",
+      "at": 1700000000000
+    }
+  ],
+  "breeding": {
+    "partnerGiftUsed": false,
+    "timers": {
+      "current|marine|sp_039": {
+        "male": "fixture_s3_archive",
+        "female": "fixture_s3_unknown",
+        "next_at": 1700086400000,
+        "interval": 86400000,
+        "demo": false,
+        "last_result": "rest"
+      }
+    }
+  },
+  "breeding_tanks": [
+    {
+      "id": "breed:reef:1",
+      "habitat": "reef",
+      "name": "合成テスト槽"
+    }
+  ],
+  "tank_views": {
+    "breed:reef:1": {
+      "pages": [
+        [
+          "fixture_s3_reef"
+        ],
+        []
+      ],
+      "active": 1
+    },
+    "cold-sea": {
+      "pages": [
+        [],
+        [
+          "fixture_s3_live"
+        ]
+      ],
+      "active": 0
+    }
+  },
+  "welcome_back": null
+}

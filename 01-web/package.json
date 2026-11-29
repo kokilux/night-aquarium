@@ -3,18 +3,25 @@
   "version": "2.29.0",
   "scripts": {
     "build": "node build.mjs",
+    "start:release": "node tools/serve-release.mjs",
+    "build:release": "node tools/build-release.mjs",
+    "test:release": "node tools/run-browser-suite.mjs release-profile.e2e.cjs",
     "build:pages": "npm run build && node tools/package-pages.mjs",
     "test": "node --test tests/current/*.test.mjs",
     "lint": "eslint .",
-    "test:pages": "node tests/current/pages.e2e.cjs",
-    "test:e2e": "node tests/current/habitats-214.e2e.cjs && node tests/current/aquarium-218.e2e.cjs",
-    "test:e2e:all": "npm run test:e2e && node tests/current/redesign-221.e2e.cjs && node tests/current/redesign-224.e2e.cjs && node tests/current/redesign-225.e2e.cjs && node tests/current/redesign-226.e2e.cjs && node tests/current/redesign-227.e2e.cjs && node tests/current/redesign-227-feeding.e2e.cjs && node tests/current/redesign-228.e2e.cjs && node tests/current/redesign-229.e2e.cjs && node tests/current/expansion-220.e2e.cjs && node tests/current/penguins-222.e2e.cjs && node tests/current/voxel-journey.e2e.cjs",
-    "test:webgl": "node tests/current/webgl-startup.e2e.cjs && node tests/current/webgl-lifecycle.e2e.cjs",
+    "test:pages": "node tools/run-browser-suite.mjs pages.e2e.cjs",
+    "test:e2e": "node tools/run-browser-suite.mjs habitats-214.e2e.cjs aquarium-218.e2e.cjs",
+    "test:e2e:all": "node tools/run-browser-suite.mjs habitats-214.e2e.cjs aquarium-218.e2e.cjs redesign-221.e2e.cjs redesign-224.e2e.cjs redesign-225.e2e.cjs redesign-226.e2e.cjs redesign-227.e2e.cjs redesign-227-feeding.e2e.cjs redesign-228.e2e.cjs redesign-229.e2e.cjs expansion-220.e2e.cjs penguins-222.e2e.cjs voxel-journey.e2e.cjs",
+    "test:webgl": "node tools/run-browser-suite.mjs webgl-startup.e2e.cjs webgl-lifecycle.e2e.cjs",
     "thumbs": "node tools/generate-thumbs.cjs",
+    "simulate:normal": "node tools/simulate-normal-progression.mjs",
     "balance:check": "node tools/balance-check.mjs",
     "start": "node preview-server.mjs",
-    "test:backup": "node tests/current/preview-backup.e2e.cjs",
-    "care:docs": "node tools/generate-real-docs.mjs"
+    "test:backup": "node tools/run-browser-suite.mjs preview-backup.e2e.cjs",
+    "care:docs": "node tools/generate-real-docs.mjs",
+    "test:pwa": "node tools/run-browser-suite.mjs service-worker.e2e.cjs",
+    "test:portable": "node tools/run-browser-suite.mjs portable-save.e2e.cjs",
+    "test:migration": "node tools/run-browser-suite.mjs supported-upgrade.e2e.cjs"
   },
   "keywords": [],
   "license": "UNLICENSED",
@@ -30,6 +37,6 @@
     "three": "^0.186.1"
   },
   "engines": {
-    "node": ">=20"
+    "node": "^22.13.0 || >=24.0.0"
   }
 }

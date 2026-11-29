@@ -16,6 +16,7 @@ export default [
       'DESIGN_GALLERY.html',
       'game.bundle.js',
       'preview-data/**',
+      'test-results/**',
       'tests/archive-2.6/**',
       'tests/archive-retired/**',
       'tools/thumb-render.bundle.js',

@@ -51,10 +51,20 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Check project-path hosting and offline startup
         run: npm run test:pages
+      - name: Check same-origin installation isolation and same-version PWA updates
+        run: npm run test:pwa
       - name: Check WebGL startup and context-loss lifecycle
         run: npm run test:webgl
       - name: Check preview backup save, conflict and corruption protection
         run: npm run test:backup
+      - name: Keep failed graphics, offline and persistence diagnostics
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pages-browser-failure
+          path: 01-web/test-results/
+          if-no-files-found: warn
+          retention-days: 7
       - name: Upload public files only
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:

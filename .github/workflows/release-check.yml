@@ -3,10 +3,10 @@ name: Normal game release checks
 on:
   pull_request:
     branches: [main]
-    paths: ['01-web/**', '.github/workflows/release-check.yml']
+    paths: ['01-web/**', '.github/workflows/release-check.yml', '.nvmrc']
   push:
     branches: [main]
-    paths: ['01-web/**', '.github/workflows/release-check.yml']
+    paths: ['01-web/**', '.github/workflows/release-check.yml', '.nvmrc']
   workflow_dispatch:
 
 # Validation only. No publishing, signing, secrets or store permissions.
@@ -15,8 +15,9 @@ permissions:
 
 jobs:
   normal-game:
+    name: Normal artifact, gameplay and persistence
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: 01-web
@@ -37,3 +38,80 @@ jobs:
       - run: npm run simulate:normal
       - run: npx playwright install --with-deps chromium
       - run: npm run test:release
+      - name: Keep failed browser diagnostics
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: normal-browser-failure
+          path: 01-web/test-results/
+          if-no-files-found: warn
+          retention-days: 7
+
+  gameplay:
+    name: Supported Chromium gameplay (serial GPU suites)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: 01-web
+    env:
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: 01-web/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e:all
+      - name: Keep failed gameplay diagnostics
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gameplay-browser-failure
+          path: 01-web/test-results/
+          if-no-files-found: warn
+          retention-days: 7
+
+  portable-save:
+    name: Local save portability (${{ matrix.browser }})
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: 01-web
+    env:
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+      BROWSER_ENGINE: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: 01-web/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build:release
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      # Deliberately denied WebGL: this is real cross-engine UI/storage coverage,
+      # not a fake declaration of Safari/iOS GPU or hardware certification.
+      - run: npm run test:portable
+      - name: Keep failed portability diagnostics
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: portability-${{ matrix.browser }}-failure
+          path: 01-web/test-results/
+          if-no-files-found: warn
+          retention-days: 7

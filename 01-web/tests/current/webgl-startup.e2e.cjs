@@ -31,7 +31,7 @@ const root=path.resolve(__dirname,'../..');
     const page=await context.newPage(),errors=[];page.on('pageerror',error=>errors.push(error.message));
     await page.goto(`http://127.0.0.1:${server.address().port}/`);
     await page.waitForFunction(()=>window.__game&&__game.getBackupInfo().status!=='checking');
-    await page.locator('[data-action=start]').click();await page.locator('[data-action=room][data-room=reef]').click();
+    await page.locator('[data-action=start]').click();await page.locator('.room-card[data-action=room][data-room=reef]').click();
     const info=await page.evaluate(()=>__game.getGraphicsInfo()),requests=await page.evaluate(()=>window.__startupRequests);
     assert.equal(info.profile,profile);assert.equal(info.attempts.length,count);assert.equal(requests.length,count);assert.deepEqual(requests.map(request=>request.canvas),Array.from({length:count},(_,i)=>i+1));
     if(profile){

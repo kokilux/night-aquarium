@@ -14,7 +14,7 @@ const root=path.resolve(__dirname,'../..');
   await page.locator('[data-action=start]').click();await page.waitForTimeout(300);
   assert.equal(await page.locator('.room-card').count(),14,'home shows 14 exhibit rooms');
   // Reef: 20 animals on the first display page
-  await page.locator('[data-action=room][data-room=reef]').click();await page.waitForTimeout(1200);
+  await page.locator('.room-card[data-action=room][data-room=reef]').click();await page.waitForTimeout(1200);
   assert.match(await page.locator('.water-count').innerText(),/20体を表示/);
   const entries1=await page.evaluate(()=>window.__game.getSceneInfo().entries.filter(e=>e).length);assert.ok(entries1>=20,entries1);
   assert.ok(await page.locator('.tank-pagination').count(),'pagination exists for 79 reef samples');

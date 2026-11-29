@@ -58,7 +58,7 @@ test('welcome report is created only on real return and contains only events act
  s.pending=[];s.fish_instances[0].growth=40;s.fish_instances[1].growth=40;s.fish_instances[2].growth=39;{const bt=E.createBreedingTank(s,'reef','繁殖');s.settings.demo=true;E.moveFish(s,s.fish_instances[0].uid,bt.id);E.moveFish(s,s.fish_instances[1].uid,bt.id);s.settings.demo=false;}E.refreshBreeding(s,t,rng);E.startExplore(s,'open-ocean',t);s.last_seen=t;
  const result=E.refreshForReturn(s,t+25*E.HOUR,()=>0);assert.equal(result.welcomeCreated,true);
  assert.deepEqual(s.welcome_back.items.map(x=>x.kind),['explore','birth','growth']);
- assert.equal(s.welcome_back.items[0].species_id,'real_170');assert.ok(s.fish_instances.some(f=>f.uid===s.welcome_back.items[1].uid&&f.parents?.length));
+ assert.equal(s.welcome_back.items[0].species_id,E.FIRST_EXPLORATION_SPECIES);assert.ok(s.fish_instances.some(f=>f.uid===s.welcome_back.items[1].uid&&f.parents?.length));
  assert.equal(s.welcome_back.items[2].uid,s.fish_instances.find(f=>f.species_id==='real_167').uid);assert.equal(prepareImport(s,t).ok,true);
  const old=structuredClone(s.welcome_back);E.refreshForReturn(s,t+25*E.HOUR+1000,()=>0);assert.deepEqual(s.welcome_back,old);
  const quiet=E.createInitial(t);quiet.started=true;quiet.last_seen=t;E.refreshForReturn(quiet,t+E.WELCOME_AFTER-1,rng);assert.equal(quiet.welcome_back,null);

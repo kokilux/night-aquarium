@@ -16,3 +16,6 @@ preview-data/
 # Local preview authorization must never enter a commit or distribution.
 .env
 .env.*
+
+# Disposable browser logs and synthetic-only diagnostic screenshots.
+/test-results/

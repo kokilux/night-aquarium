@@ -10,7 +10,7 @@ const root=path.resolve(__dirname,'../..'),shots=process.env.YORU_SCREENSHOT_DIR
   res.writeHead(200,{'Cache-Control':'no-store','Content-Type':f.endsWith('.js')?'text/javascript':f.endsWith('.png')?'image/png':'text/html; charset=utf-8'});res.end(fs.readFileSync(path.join(root,f)));});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const base=`http://127.0.0.1:${server.address().port}/`;
  const browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-webgl']}),contexts=[];
- async function open({dest='reef',viewport={width:390,height:844},reducedMotion='no-preference',noWebGL=false,isMobile=true}={}){
+ async function open({dest='coastal',viewport={width:390,height:844},reducedMotion='no-preference',noWebGL=false,isMobile=true}={}){
   const now=Date.now(),s=E.createInitial(now);s.started=true;s.tutorial={explore:true,discover:true,pet:true};assert.ok(E.startExplore(s,dest,now).ok);
   s.exploration.active.started_at=now-30000;s.exploration.active.ends_at=now+120000;
   const c=await browser.newContext({viewport,isMobile,hasTouch:isMobile,serviceWorkers:'block',reducedMotion});contexts.push(c);
@@ -33,7 +33,7 @@ const root=path.resolve(__dirname,'../..'),shots=process.env.YORU_SCREENSHOT_DIR
   // The voyage and aquarium must use the very same canvas, not two contexts.
   await p.evaluate(()=>window.__sharedVoyageCanvas=document.querySelector('.journey-canvas'));
   await p.locator('[data-screen=home].nav-item').click();assert.equal((await info(p)).active,false);assert.equal((await info(p)).running,false);
-  await p.locator('[data-action=room][data-room=current]').click();await p.waitForFunction(()=>window.__game.getSceneInfo().entries.length>0);assert.equal(await p.locator('canvas.aquarium-canvas').count(),1);
+  await p.locator('.room-card[data-action=room][data-room=cold-sea]').click();await p.waitForFunction(()=>window.__game.getSceneInfo().entries.length>0);assert.equal(await p.locator('canvas.aquarium-canvas').count(),1);
   assert.equal(await p.evaluate(()=>document.querySelector('canvas.aquarium-canvas')===window.__sharedVoyageCanvas),true);
   await p.locator('[data-screen=explore].nav-item').click();await p.waitForFunction(()=>window.__game.getJourneyInfo().running);assert.equal(await p.evaluate(()=>document.querySelector('.journey-canvas')===window.__sharedVoyageCanvas),true);
   const baseline=await info(p);for(let i=0;i<4;i++){await p.locator('[data-screen=home].nav-item').click();assert.equal((await info(p)).running,false);await p.locator('[data-screen=explore].nav-item').click();assert.equal(await p.locator('canvas').count(),1);}
@@ -59,9 +59,9 @@ const root=path.resolve(__dirname,'../..'),shots=process.env.YORU_SCREENSHOT_DIR
   assert.equal((await p.evaluate(()=>window.__game.getState())).fish_instances.length,1,'skipping resolves first reward exactly once');assert.deepEqual(a.errors,[]);await a.c.close();
   console.log('VOXEL: actual 3D pixels, motion, shared canvas, route phases, reduced motion, visibility and world disposal OK');
 
-  const narrow=await open({dest:'cold-sea',viewport:{width:320,height:640},reducedMotion:'reduce'}),np=narrow.p;await np.waitForFunction(()=>window.__game.getJourneyInfo().frameCount>=1);assert.ok(await np.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth));
+  const narrow=await open({dest:'open-ocean',viewport:{width:320,height:640},reducedMotion:'reduce'}),np=narrow.p;await np.waitForFunction(()=>window.__game.getJourneyInfo().frameCount>=1);assert.ok(await np.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth));
   assert.ok(await np.locator('[data-journey-progress]').isVisible());assert.equal((await info(np)).running,false);await np.screenshot({path:path.join(shots,'yoru210-320-reduced.png')});assert.deepEqual(narrow.errors,[]);await narrow.c.close();
-  const desktop=await open({dest:'fresh',viewport:{width:1440,height:900},isMobile:false}),dp=desktop.p;await dp.waitForFunction(()=>window.__game.getJourneyInfo().frameCount>=3);assert.ok(await dp.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth));await dp.screenshot({path:path.join(shots,'yoru210-desktop.png')});assert.deepEqual(desktop.errors,[]);await desktop.c.close();
+  const desktop=await open({dest:'river',viewport:{width:1440,height:900},isMobile:false}),dp=desktop.p;await dp.waitForFunction(()=>window.__game.getJourneyInfo().frameCount>=3);assert.ok(await dp.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth));await dp.screenshot({path:path.join(shots,'yoru210-desktop.png')});assert.deepEqual(desktop.errors,[]);await desktop.c.close();
   console.log('VOXEL: 320px reduced-motion and desktop layouts OK');
 
   const fallback=await open({dest:'deep',noWebGL:true}),fp=fallback.p;assert.equal(await fp.locator('[data-journey-scene]').getAttribute('data-renderer'),'fallback');assert.equal((await info(fp)).webgl,false);assert.ok(await fp.locator('.journey-fallback').isVisible());assert.equal(await fp.locator('.journey-canvas').count(),0);assert.ok(await fp.locator('[data-journey-progress]').isVisible());

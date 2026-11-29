@@ -1,6 +1,7 @@
 // Validate untrusted files before they can replace local data. An import is
 // prepared on a clone, never on the live state. No network or cloud is involved.
 import * as E from './engine.js';
+import {IS_RELEASE,normalSaveIssue} from './app-profile.js';
 import {BY_ID,ROOMS,DESTINATIONS,parseTankId} from './catalog.js';
 import {FOOD_BY_ID} from './care-profiles.js';
 import {validExplorationSpot} from './exploration-spots.js';
@@ -109,6 +110,7 @@ export function prepareImport(input,now=Date.now()){
   if(raw.daily&&!optional(raw.daily.fed_by_tank,object))return {ok:false,reason:'format'};
   if(raw.breeding&&!optional(raw.breeding.timers,object))return {ok:false,reason:'format'};
   if(raw.fish_instances.some(f=>!optional(f.parents,Array.isArray)||!optional(f.light_seen,Array.isArray)||!optional(f.care,object)||(f.care&&!optional(f.care.journal,Array.isArray))))return {ok:false,reason:'format'};
+  if(IS_RELEASE){const issue=normalSaveIssue(raw);if(issue)return {ok:false,reason:issue};}
   let state,version;
   if(E.validSave(raw)){version='v5';state=E.normalizeSave(raw,now);}
   else if(E.validPrevious(raw)){version='v4';state=E.migratePrevious(raw,now);}

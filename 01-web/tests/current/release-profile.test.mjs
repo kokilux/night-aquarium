@@ -1,0 +1,54 @@
+import test,{after} from 'node:test';
+import assert from 'node:assert/strict';
+import {build} from 'esbuild';
+import {mkdtemp,writeFile,rm} from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import {fileURLToPath,pathToFileURL} from 'node:url';
+import * as DemoEngine from '../../engine.js';
+import {CATALOG,ROOMS,idOfScientific,DESTINATIONS} from '../../catalog.js';
+
+const temporary=await mkdtemp(path.join(os.tmpdir(),'yoru-normal-unit-'));
+after(()=>rm(temporary,{recursive:true,force:true}));
+const compiled=await build({stdin:{contents:"export * as E from './engine.js';export * as T from './save-transfer.js';export * as P from './app-profile.js';export * as D from './demo-showcase.js';",resolveDir:fileURLToPath(new URL('../../',import.meta.url))},bundle:true,format:'esm',platform:'node',write:false,define:{__YORU_RELEASE__:'true'}});
+const file=path.join(temporary,'normal.mjs');await writeFile(file,compiled.outputFiles[0].text);const {E,T,P,D}=await import(pathToFileURL(file));
+const now=1_700_000_000_000,rng=()=>.4,clown=idOfScientific('Amphiprion clarkii');
+function normal(){return E.createInitial(now);}
+
+test('normal build is a different save profile with no demo unlocks or samples',()=>{
+ const state=normal();assert.equal(P.IS_RELEASE,true);assert.equal(E.SAVE_KEY,P.NORMAL_SAVE_KEY);assert.notEqual(E.SAVE_KEY,DemoEngine.SAVE_KEY);assert.equal(state.settings.demo,false);assert.equal(state.settings.demo_showcase,false);assert.equal(D.showcaseEnabled(state),false);assert.deepEqual(D.showcaseSamples(state),[]);assert.equal(E.canExplore(state,'deep'),false);assert.equal(CATALOG.length,296);assert.equal(ROOMS.length,14);assert.ok(T.prepareImport(state,now).ok);
+ const demo=DemoEngine.createInitial(now);assert.equal(demo.settings.demo,true);assert.equal(demo.settings.demo_showcase,true);assert.equal(DemoEngine.SAVE_KEY,'yoru_aquarium_save_v5');
+});
+test('only a new normal player gets the once-only 30 second guaranteed first fish',()=>{
+ const state=normal();assert.equal(E.explorationDuration(state,'coastal'),30_000);const started=E.startExplore(state,'coastal',now);assert.ok(started.ok);assert.equal(started.active.ends_at-now,30_000);assert.equal(started.active.intro,true);assert.equal(started.active.demo,false);assert.equal(state.release_profile.first_exploration_available,false);assert.ok(T.prepareImport(state,now).ok);assert.equal(E.finishExplore(state,now+29_999,rng),null);const result=E.finishExplore(state,now+30_000,rng);assert.equal(result.id,clown);assert.equal(state.fish_instances.length,1);assert.equal(E.stockInterval(state),3*E.HOUR);
+ assert.ok(E.startExplore(state,'coastal',now+30_001).ok);assert.equal(state.exploration.active.ends_at-state.exploration.active.started_at,DESTINATIONS.find(d=>d.id==='coastal').time);
+});
+test('tampered demo flags cannot enable sample adoption, short stock or growth shortcuts',()=>{
+ const state=normal();state.settings.demo=true;state.settings.demo_showcase=true;assert.equal(E.demoEnabled(state),false);assert.equal(D.showcaseEnabled(state),false);assert.equal(E.stockInterval(state),3*E.HOUR);assert.equal(E.canExplore(state,'deep'),false);assert.equal(E.demoAdopt(state,clown,'reef',now,rng).ok,false);E.discover(state,clown,'test',now,rng);assert.equal(E.demoGrow(state,state.fish_instances[0].uid,now),false);assert.equal(state.fish_instances[0].growth,0);
+});
+test('normal imports preserve old UIDs, species, nicknames and active normal timers on a clone',()=>{
+ const old=DemoEngine.createInitial(now);old.settings.demo=false;old.settings.demo_showcase=false;DemoEngine.discover(old,clown,'test',now,rng);old.fish_instances[0].nickname='移行する子';old.pending=[];old.exploration.has_explored=true;DemoEngine.startExplore(old,'coastal',now);
+ const before=structuredClone(old),prepared=T.prepareImport(old,now+100);assert.ok(prepared.ok);assert.deepEqual(old,before);assert.deepEqual(prepared.state.fish_instances,old.fish_instances);assert.deepEqual(prepared.state.exploration.active,old.exploration.active);assert.equal(prepared.state.release_profile.first_exploration_available,false);
+ const freshOld=DemoEngine.createInitial(now);freshOld.settings.demo=freshOld.settings.demo_showcase=false;const imported=T.prepareImport(freshOld,now);assert.ok(imported.ok);E.startExplore(imported.state,'coastal',now);assert.equal(imported.state.exploration.active.ends_at-now,DESTINATIONS.find(d=>d.id==='coastal').time,'an old normal player is not silently enrolled in new pacing');
+});
+test('v3 and v4 normal migrations do not inherit new-save-only onboarding',()=>{
+ for(const [schema,game] of [[1,'yoru-aquarium-web-1'],[2,'yoru-aquarium-web-2']]){
+  const old=DemoEngine.createInitial(now);old.schema_version=schema;old.game=game;old.settings.demo=old.settings.demo_showcase=false;
+  const before=structuredClone(old),prepared=T.prepareImport(old,now);assert.ok(prepared.ok,`schema ${schema}`);assert.deepEqual(old,before);assert.equal(prepared.state.release_profile.first_exploration_available,false);assert.ok(E.startExplore(prepared.state,'coastal',now).ok);assert.equal(prepared.state.exploration.active.ends_at-now,DESTINATIONS.find(d=>d.id==='coastal').time);
+ }
+});
+test('demo settings, demo history and disguised short timers are rejected, originals untouched',()=>{
+ const variants=[DemoEngine.createInitial(now)];
+ let state=normal();state.exploration.active={destination:'coastal',started_at:now,ends_at:now+30_000,first:false,demo:true};variants.push(state);
+ state=normal();state.exploration.active={destination:'coastal',started_at:now,ends_at:now+60_000,first:false,demo:false};variants.push(state);
+ state=normal();state.breeding.timers['reef|real_170']={male:'m',female:'f',demo:false,interval:60_000,next_at:now+60_000};variants.push(state);
+ state=normal();state.events=[{name:'fish_obtained',origin:'demo_adopt'}];variants.push(state);
+ state=normal();state.release_profile.id='future-unknown';variants.push(state);
+ for(const input of variants){const before=structuredClone(input),result=T.prepareImport(input,now);assert.equal(result.ok,false);assert.ok(['demo','timer','profile'].includes(result.reason));assert.deepEqual(input,before);}
+});
+test('manual transfer and one-deep recovery preserve both normal games without nested snapshots',()=>{
+ const current=normal(),other=normal();E.discover(other,clown,'test',now,rng);const prepared=T.prepareImport(other,now);assert.ok(prepared.ok);const next=T.withRecovery(prepared.state,current,now);assert.deepEqual(next.importRecovery.original,current);assert.equal(T.portableState(next).importRecovery,undefined);assert.ok(T.prepareImport(next.importRecovery.original,now).ok);assert.deepEqual(current,normal());
+});
+test('normal breeding uses the full interval and cannot be skipped even with forged flags',()=>{
+ const state=normal(),tank=E.createBreedingTank(state,'reef');E.discover(state,clown,'test',now,rng,tank.id);E.discover(state,clown,'test',now,rng,tank.id);for(const f of state.fish_instances)f.growth=40;E.refreshBreeding(state,now,rng);const key=Object.keys(state.breeding.timers)[0],timer=state.breeding.timers[key];assert.ok(timer);assert.equal(timer.interval,24*E.HOUR);assert.equal(timer.demo,false);timer.demo=true;state.settings.demo=true;assert.equal(E.skipBreedCheck(state,key,now,rng),false);
+});

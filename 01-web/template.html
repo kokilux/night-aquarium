@@ -265,5 +265,17 @@
 .room-scene[data-habitat="otter-room"]{--exhibit-background:linear-gradient(180deg,#adc5a3 0%,#87a481 26%,#559078 27%,#285e50 100%)}
 
 .dex-group-heading{grid-column:1 / -1;color:#dbcda6;font:600 12px var(--serif);letter-spacing:.1em;padding:15px 3px 5px;border-bottom:1px solid rgba(216,204,165,.20)}
+/* Normal distribution keeps demo layout unchanged. Real-device testing is still required. */
+.game-shell[data-profile="release"] .topbar{height:calc(60px + env(safe-area-inset-top));padding-top:env(safe-area-inset-top)}
+.game-shell[data-profile="release"] :is(.small-link,.filter-btn,.text-control,.segmented button,.guide-button,.camera-modes button,.size-explanation summary,.round-button,.back-button,.zoom-controls button,.sheet-close,.header-icon){min-height:44px}
+.game-shell[data-profile="release"] :is(.round-button,.back-button,.sheet-close,.header-icon){min-width:44px}
+.game-shell[data-profile="release"] .switch{height:28px;position:relative;margin-block:8px}
+.game-shell[data-profile="release"] .switch:before{content:"";position:absolute;inset:-8px 0}
+.game-shell[data-profile="release"] .switch:after{top:5px}
+.game-shell[data-profile="release"] .modal-layer{padding-left:max(8px,env(safe-area-inset-left));padding-right:max(8px,env(safe-area-inset-right))}
+.game-shell[data-profile="release"] .title-bottom{max-height:70%;overflow:auto;width:100%;padding-inline:14px}
+.game-shell[data-profile="release"] .title-backup{max-width:320px}
+.save-health{margin:10px 0;max-height:38dvh;overflow:auto;text-align:left}
+.save-health p{margin:5px 0;line-height:1.7}.save-health button{width:100%;margin-top:6px;min-height:44px}
 </style>
 

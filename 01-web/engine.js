@@ -1,7 +1,9 @@
 import {AWARD_THRESHOLDS,CATALOG,OFFICIAL_BY_ID,BY_ID,EVOLUTIONS,POOLS,ROOMS,DESTINATIONS,LEGACY_ID_MAP,poolWeight,idOfScientific,preferredRoom,roomSupports,homeForWater,compatibleRooms,compatibleTankIds,isCompatibleTank,parseTankId,legacyTankCandidate} from './catalog.js';
 import {AUTO_FOOD,FOOD_BY_ID,careProfile,canServe,resolvedFood} from './care-profiles.js';
 import {explorationPool,validExplorationSpot} from './exploration-spots.js';
-export const SAVE_KEY='yoru_aquarium_save_v5';
+import {IS_RELEASE,NORMAL_PROFILE,NORMAL_SAVE_KEY,FIRST_EXPLORATION_MS} from './app-profile.js';
+export const SAVE_KEY=IS_RELEASE?NORMAL_SAVE_KEY:'yoru_aquarium_save_v5';
+export function demoEnabled(s){return !IS_RELEASE&&!!s.settings?.demo;}
 export const PREVIOUS_SAVE_KEY='yoru_aquarium_save_v4';
 export const LEGACY_SAVE_KEY='yoru_aquarium_save_v3';
 export const SCHEMA=3;
@@ -33,7 +35,8 @@ export function createInitial(now=Date.now()){return {
  daily:{date:dayKey(now),fed_count:0,fed_by_tank:{},feed_bonus:0,today_fish_claimed:false,pet_count:0},
  breeding:{timers:{},partnerGiftUsed:false},breeding_tanks:[],tank_views:{},
  materials:0,pending:[],welcome_back:null,tutorial:{explore:false,discover:false,pet:false},
- settings:{demo:true,demo_showcase:true,bgm:false,sfx:true,brightness:'normal',text_size:'normal',colorblind:false},events:[]
+ ...(IS_RELEASE?{release_profile:{id:NORMAL_PROFILE,first_exploration_available:true}}:{}),
+ settings:{demo:!IS_RELEASE,demo_showcase:!IS_RELEASE,bgm:false,sfx:true,brightness:'normal',text_size:'normal',colorblind:false},events:[]
 };}
 export function validSave(s){return !!s&&s.schema_version===SCHEMA&&s.game==='yoru-aquarium-web-3'&&Array.isArray(s.fish_instances)&&Array.isArray(s.dex?.discovered)&&!!s.exploration&&!!s.daily&&!!s.settings;}
 export function validPrevious(s){return !!s&&s.schema_version===2&&s.game==='yoru-aquarium-web-2'&&Array.isArray(s.fish_instances)&&Array.isArray(s.dex?.discovered)&&!!s.exploration&&!!s.daily&&!!s.settings;}
@@ -42,6 +45,7 @@ export function validLegacy(s){return !!s&&s.schema_version===1&&s.game==='yoru-
 export function migrateLegacy(old,now=Date.now()){
  if(!validLegacy(old))return null;
  const backup=structuredClone(old),s={...createInitial(now),...structuredClone(old)};
+ if(IS_RELEASE&&!old.release_profile)s.release_profile={id:NORMAL_PROFILE,first_exploration_available:false};
  s.schema_version=SCHEMA;s.game='yoru-aquarium-web-3';
  const counts={plants:old.tank?.decor?.includes('plants')?1:0,rock:old.tank?.decor?.includes('rock')?1:0,sand:0};
  s.tank={...createInitial(now).tank,...old.tank,quantities:counts};
@@ -57,6 +61,7 @@ export function migrateLegacy(old,now=Date.now()){
  syncSynergy(s);return normalizeSave(s,now);
 }
 export function normalizeSave(s,now=Date.now()){
+ if(IS_RELEASE&&!s.release_profile)s.release_profile={id:NORMAL_PROFILE,first_exploration_available:false};
  const d=createInitial(now);s.settings={...d.settings,...s.settings};s.tank={...d.tank,...s.tank,quantities:{...d.tank.quantities,...s.tank?.quantities}};
  s.tutorial={...d.tutorial,...s.tutorial};s.pending=Array.isArray(s.pending)?s.pending:[];s.events=Array.isArray(s.events)?s.events:[];
  const hadTankCounts=!!s.daily?.fed_by_tank;s.daily={...d.daily,...s.daily};if(!hadTankCounts)s.daily.fed_by_tank=s.daily.fed_count?{'current:marine':s.daily.fed_count}:{};
@@ -89,7 +94,7 @@ export function normalizeSave(s,now=Date.now()){
 }
 export function logEvent(s,name,params={},now=Date.now()){s.events.push({name,at:now,...params});if(s.events.length>150)s.events.splice(0,s.events.length-150);}
 export function nextDaily(s,now){const day=dayKey(now);if(s.daily.date!==day){s.daily={date:day,fed_count:0,fed_by_tank:{},feed_bonus:0,today_fish_claimed:false,pet_count:0};return true;}return false;}
-export function stockInterval(s){return s.settings.demo?DEMO_STOCK_INTERVAL:3*HOUR;}
+export function stockInterval(s){return demoEnabled(s)?DEMO_STOCK_INTERVAL:3*HOUR;}
 export function refreshStock(s,now){const ex=s.exploration,interval=stockInterval(s);if(!Number.isFinite(ex.stock_updated_at)||ex.stock_updated_at>now)ex.stock_updated_at=now;if(ex.stock>=3){ex.stock=3;ex.stock_updated_at=now;return false;}const n=Math.floor((now-ex.stock_updated_at)/interval);if(n<=0)return false;ex.stock=Math.min(3,ex.stock+n);ex.stock_updated_at=ex.stock===3?now:ex.stock_updated_at+n*interval;return true;}
 export function nextStockMs(s,now){return s.exploration.stock>=3?0:Math.max(0,stockInterval(s)-(now-s.exploration.stock_updated_at));}
 export function refreshGrowth(s,now){let changed=false;for(const f of s.fish_instances){if(!BY_ID[f.species_id]||BY_ID[f.species_id].kind==='environment')continue;if(!Number.isFinite(f.growth_updated_at)||f.growth_updated_at>now){f.growth_updated_at=now;changed=true;continue;}const hours=Math.floor((now-f.growth_updated_at)/HOUR);if(hours>0){
@@ -103,7 +108,7 @@ function note(f,text,now){if(!f.care)return;f.care.journal??=[];f.care.journal.u
 export function recordStage(s,f,now=Date.now()){if(!BY_ID[f.species_id])return;const stage=f.growth>=100?2:f.growth>=40?1:0,previous=f.stage;f.stage=stage;const a=s.dex.stages_recorded[f.species_id]??=[];if(!a.includes(stage))a.push(stage);if(Number.isFinite(previous)&&stage>previous)note(f,stage===2?'育成度がSになった':'育成度がAになった',now);}
 function uid(now,rng){return 'f_'+Math.floor(now).toString(36)+'_'+Math.floor(rng()*1e8).toString(36);}
 export function waterGroup(sp){return sp?.water==='fresh'?'fresh':sp?.water==='brackish'?'brackish':'marine';}
-function canEnterRoomBasic(s,id){const r=ROOMS.find(r=>r.id===id);return !!r&&((s.settings?.demo&&s.settings.demo_showcase!==false)||currentDiscoveredCount(s)>=r.threshold);}
+function canEnterRoomBasic(s,id){const r=ROOMS.find(r=>r.id===id);return !!r&&((demoEnabled(s)&&s.settings.demo_showcase!==false)||currentDiscoveredCount(s)>=r.threshold);}
 export function tankDefinition(s,id){const parsed=parseTankId(id);if(!parsed)return null;const base=ROOMS.find(r=>r.id===parsed.habitat);if(!base)return null;if(!parsed.breeding)return base;const custom=(s?.breeding_tanks||[]).find(t=>t.id===id);if(s&&!custom)return null;return {...base,id,name:custom?.name||'繁殖用水槽',short:custom?.name||'繁殖用水槽',breeding:true,habitat:parsed.habitat,theme:base.theme};}
 export function allTanks(s){return [...ROOMS,...(s?.breeding_tanks||[]).map(t=>tankDefinition(s,t.id)).filter(Boolean)];}
 export function createBreedingTank(s,habitat,name=''){if(!ROOMS.some(r=>r.id===habitat)||(s.breeding_tanks||[]).length>=MAX_BREEDING_TANKS)return null;s.breeding_tanks??=[];let n=1;while(s.breeding_tanks.some(t=>t.id===`breed:${habitat}:${n}`))n++;const tank={id:`breed:${habitat}:${n}`,habitat,name:String(name||'').trim().slice(0,24)||`繁殖用水槽 ${s.breeding_tanks.length+1}`};s.breeding_tanks.push(tank);ensureTankViews(s);return tank;}
@@ -172,7 +177,7 @@ export function discover(s,id,origin='explore',now=Date.now(),rng=Math.random,ro
 // In showcase mode the player may explicitly adopt a missing sample. Merely
 // looking at samples never grants fish or changes the discovery record.
 export function demoAdopt(s,id,room,now=Date.now(),rng=Math.random){
- if(!s.settings.demo||s.settings.demo_showcase===false||!OFFICIAL_BY_ID[id]||!canEnterRoom(s,room)||!isCompatibleTank(OFFICIAL_BY_ID[id],room,s))return {ok:false,reason:'unavailable'};
+ if(!demoEnabled(s)||s.settings.demo_showcase===false||!OFFICIAL_BY_ID[id]||!canEnterRoom(s,room)||!isCompatibleTank(OFFICIAL_BY_ID[id],room,s))return {ok:false,reason:'unavailable'};
  if(s.fish_instances.some(f=>f.species_id===id))return {ok:false,reason:'owned'};
  return discover(s,id,'demo_adopt',now,rng,room);
 }
@@ -216,12 +221,16 @@ export function recordSynergyMoment(s,key,now=Date.now()){
 function hasEnvironment(s,f,id){return s.fish_instances.some(e=>e.species_id===id&&e.placed!==false&&e.room===f.room&&waterGroup(BY_ID[e.species_id])===waterGroup(BY_ID[f.species_id])&&fishSection(e)===fishSection(f));}
 export function conditionCounts(s,f){const counts={...s.tank.quantities};const keys={'草':'plants','砂':'sand'};for(const env of s.fish_instances){const sp=BY_ID[env.species_id],key=keys[sp?.tag];if(key&&sp?.kind==='environment'&&env.placed!==false&&env.room===f.room&&waterGroup(sp)===waterGroup(BY_ID[f.species_id])&&fishSection(env)===fishSection(f))counts[key]=(counts[key]||0)+1;}return counts;}
 export function canEnterRoom(s,id){const parsed=parseTankId(id);if(!parsed)return false;if(parsed.breeding&&!(s.breeding_tanks||[]).some(t=>t.id===id))return false;return canEnterRoomBasic(s,parsed.habitat);}
-export function canExplore(s,id){const d=DESTINATIONS.find(x=>x.id===id);return !!d&&((s.settings?.demo&&s.settings.demo_showcase!==false)||currentDiscoveredCount(s)>=d.unlock);}
+export function canExplore(s,id){const d=DESTINATIONS.find(x=>x.id===id);return !!d&&((demoEnabled(s)&&s.settings.demo_showcase!==false)||currentDiscoveredCount(s)>=d.unlock);}
+export function explorationDuration(s,id){const d=DESTINATIONS.find(x=>x.id===id);if(!d)return null;return IS_RELEASE&&!s.exploration.has_explored&&s.release_profile?.first_exploration_available===true?FIRST_EXPLORATION_MS:demoEnabled(s)?d.demo:d.time;}
 export function startExplore(s,id,now=Date.now(),spot=null){
  nextDaily(s,now);refreshStock(s,now);const ex=s.exploration,d=DESTINATIONS.find(x=>x.id===id);
  if(!d)return {ok:false,reason:'unknown'};if(!validExplorationSpot(id,spot))return {ok:false,reason:'spot'};if(ex.active)return {ok:false,reason:'active'};if(!canExplore(s,id))return {ok:false,reason:'locked'};if(ex.stock<=0)return {ok:false,reason:'stock'};
  if(ex.stock===3)ex.stock_updated_at=now;ex.stock--;const first=!ex.has_explored;
- ex.active={destination:id,started_at:now,ends_at:now+(s.settings.demo?d.demo:d.time),first,demo:s.settings.demo};if(spot)ex.active.spot=spot;ex.has_explored=true;s.tutorial.explore=true;logEvent(s,'explore_start',{destination:id,...(spot?{spot}:{}),demo:s.settings.demo,first},now);return {ok:true,active:ex.active};
+ const intro=IS_RELEASE&&first&&s.release_profile?.first_exploration_available===true,demo=demoEnabled(s);
+ ex.active={destination:id,started_at:now,ends_at:now+explorationDuration(s,id),first,demo,...(intro?{intro:true}:{})};
+ if(IS_RELEASE&&s.release_profile)s.release_profile.first_exploration_available=false;
+ if(spot)ex.active.spot=spot;ex.has_explored=true;s.tutorial.explore=true;logEvent(s,'explore_start',{destination:id,...(spot?{spot}:{}),demo,first},now);return {ok:true,active:ex.active};
 }
 export function weightedPick(ids,rng=Math.random,weight=id=>poolWeight(BY_ID[id])){const total=ids.reduce((sum,id)=>sum+weight(id),0);let n=rng()*total;for(const id of ids){n-=weight(id);if(n<0)return id;}return ids.at(-1);}
 export function explorationWeight(s,id){return poolWeight(BY_ID[id])*(s.dex.discovered.includes(id)?1:UNDISCOVERED_WEIGHT_MULTIPLIER);}
@@ -325,7 +334,7 @@ export function refreshBreeding(s,now=Date.now(),rng=Math.random){
  const pairs=breedingPairs(s),eligible=new Set(pairs.map(p=>p.key));
  for(const key of Object.keys(s.breeding.timers)){const species=key.split('|').at(-1);if(BY_ID[species]&&!eligible.has(key)){delete s.breeding.timers[key];changed=true;}} // keep inactive archived timers
  for(const pair of pairs){let timer=s.breeding.timers[pair.key];
-  if(!timer||timer.male!==pair.male.uid||timer.female!==pair.female.uid){const demo=!!s.settings.demo,interval=demo?BREED_DEMO_INTERVAL:BREED_NORMAL_INTERVAL;timer=s.breeding.timers[pair.key]={male:pair.male.uid,female:pair.female.uid,next_at:now+interval,interval,demo,last_result:null};changed=true;continue;}
+  if(!timer||timer.male!==pair.male.uid||timer.female!==pair.female.uid){const demo=demoEnabled(s),interval=demo?BREED_DEMO_INTERVAL:BREED_NORMAL_INTERVAL;timer=s.breeding.timers[pair.key]={male:pair.male.uid,female:pair.female.uid,next_at:now+interval,interval,demo,last_result:null};changed=true;continue;}
   if(!Number.isFinite(timer.next_at)||!Number.isFinite(timer.interval)||timer.interval<=0){delete s.breeding.timers[pair.key];changed=true;continue;}
   let attempts=0;while(timer.next_at<=now&&attempts<7){const at=timer.next_at;timer.next_at+=timer.interval;attempts++;changed=true;
    const count=s.fish_instances.filter(f=>f.species_id===pair.male.species_id).length;
@@ -340,8 +349,8 @@ export function refreshBreeding(s,now=Date.now(),rng=Math.random){
  }
  return changed;
 }
-export function skipBreedCheck(s,key,now=Date.now(),rng=Math.random){const timer=s.breeding?.timers?.[key];if(!timer||!timer.demo||!s.settings.demo)return false;timer.next_at=now;refreshBreeding(s,now,rng);return true;}
-export function demoGrow(s,uid,now=Date.now()){const f=s.fish_instances.find(x=>x.uid===uid);if(!s.settings.demo||!f||!BY_ID[f.species_id]||BY_ID[f.species_id].kind==='environment')return false;f.growth=Math.max(f.growth,40);recordStage(s,f,now);return true;}
+export function skipBreedCheck(s,key,now=Date.now(),rng=Math.random){const timer=s.breeding?.timers?.[key];if(!timer||!timer.demo||!demoEnabled(s))return false;timer.next_at=now;refreshBreeding(s,now,rng);return true;}
+export function demoGrow(s,uid,now=Date.now()){const f=s.fish_instances.find(x=>x.uid===uid);if(!demoEnabled(s)||!f||!BY_ID[f.species_id]||BY_ID[f.species_id].kind==='environment')return false;f.growth=Math.max(f.growth,40);recordStage(s,f,now);return true;}
 export function pet(s,uid,now=Date.now()){nextDaily(s,now);const f=s.fish_instances.find(f=>f.uid===uid);if(!f||!BY_ID[f.species_id])return {ok:false,reason:'missing'};if(s.daily.pet_count>=10)return {ok:false,reason:'limit'};s.daily.pet_count++;f.affinity=(f.affinity||0)+1;s.tutorial.pet=true;logEvent(s,'pet',{species_id:f.species_id},now);return {ok:true,affinity:f.affinity};}
 export function todayFish(s,now=Date.now(),rng=Math.random){nextDaily(s,now);if(!s.tutorial.discover)return {ok:false,reason:'first'};if(s.daily.today_fish_claimed)return {ok:false,reason:'claimed'};const allowed=ROOMS.filter(r=>canEnterRoom(s,r.id)).flatMap(r=>r.biomes);const pool=CATALOG.filter(x=>x.kind!=='evolution'&&allowed.includes(x.biome)).map(x=>x.id);const id=weightedPick(pool,rng);s.daily.today_fish_claimed=true;const result=discover(s,id,'today',now,rng,discoveryRoom(s,BY_ID[id]));s.pending.unshift({type:'today',result});logEvent(s,'today_fish_claim',{species_id:id},now);return result;}
 export function useMaterial(s,uid,now=Date.now()){const f=s.fish_instances.find(x=>x.uid===uid);if(!f||!BY_ID[f.species_id]||s.materials<1)return {ok:false};if(f.growth>=100)return {ok:false,reason:'max'};s.materials--;f.growth=clamp(f.growth+10,0,100);recordStage(s,f,now);logEvent(s,'growth_material',{species_id:f.species_id},now);return {ok:true};}

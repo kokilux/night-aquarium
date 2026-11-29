@@ -1,0 +1,39 @@
+name: Normal game release checks
+
+on:
+  pull_request:
+    branches: [main]
+    paths: ['01-web/**', '.github/workflows/release-check.yml']
+  push:
+    branches: [main]
+    paths: ['01-web/**', '.github/workflows/release-check.yml']
+  workflow_dispatch:
+
+# Validation only. No publishing, signing, secrets or store permissions.
+permissions:
+  contents: read
+
+jobs:
+  normal-game:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: 01-web
+    env:
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: 01-web/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm run build:release
+      - run: npm run simulate:normal
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:release

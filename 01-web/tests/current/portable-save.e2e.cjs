@@ -25,7 +25,7 @@ const playwright=require('playwright');
   const settings=()=>page.locator('.nav-item[data-screen=settings]').click();
   const saved=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key);
   const upload=state=>page.locator('#save-import-file').setInputFiles({name:'synthetic-normal.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});
-  await page.goto(`http://127.0.0.1:${server.address().port}/normal/`);await start();assert.match(await page.locator('.home-guide').innerText(),/マアジ/);await settings();
+  await page.goto(`http://127.0.0.1:${server.address().port}/normal/`);await start();assert.equal(await page.locator('.home-guide').count(),0);assert.equal(await page.locator('.room-card').count(),0);assert.ok(await page.locator('.exhibit-empty').isVisible());await settings();
   const before=await page.evaluate(key=>localStorage.getItem(key),key),bad=structuredClone(seed);bad.tank_views=['malformed'];await upload(bad);
   await page.locator('.transfer-notice').waitFor();assert.equal(await page.locator('[data-action=commit-import]').count(),0);assert.equal(await page.evaluate(key=>localStorage.getItem(key),key),before);
   for(const [destination,duration] of [['coastal',3*E.HOUR],['deep',3*E.HOUR],['deep',6*E.HOUR-1],['reef',3*E.HOUR]]){

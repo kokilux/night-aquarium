@@ -5,7 +5,7 @@ import {CATALOG,DESTINATIONS,POOLS,compatibleRooms} from '../../catalog.js';
 import {explorationPool,validExplorationSpot} from '../../exploration-spots.js';
 
 test('six grouped exploration destinations cover all species',()=>{
- assert.deepEqual(DESTINATIONS.map(d=>d.id),['open-ocean','coastal','deep','river','lake','estuary']);
+ assert.deepEqual(DESTINATIONS.map(d=>d.id),['coastal','river','lake','estuary','open-ocean','deep']);
  for(const d of DESTINATIONS){assert.ok(explorationPool(d.id,null).length>0,d.id);assert.equal(validExplorationSpot(d.id,null),true);assert.equal(validExplorationSpot(d.id,'open'),false);}
  assert.equal(new Set(Object.values(POOLS).flat()).size,CATALOG.length);
  const s=E.createInitial(1000);assert.equal(E.startExplore(s,'coast',1000).ok,false);assert.equal(s.exploration.active,null);

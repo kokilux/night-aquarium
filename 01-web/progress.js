@@ -17,6 +17,8 @@ export function readySpeciesIds(state){
 }
 
 export function filterCatalog(state,{biome='すべて',status='all',query='',size='all'}={}){
+ // Also guard stale/programmatic room filters, not just the visible dropdown.
+ if(ROOMS.some(r=>r.id===biome)&&!E.canEnterRoom(state,biome))return [];
  const known=new Set(state.dex.discovered),showcase=showcaseEnabled(state),q=clean(query),number=q.match(/^(?:#|no\.?\s*)?(\d{1,3})$/i),ready=status==='ready'?readySpeciesIds(state):null;
  const names=new Map();
  if(q&&!number)for(const f of state.fish_instances){if(f.nickname){const list=names.get(f.species_id)||[];list.push(clean(f.nickname));names.set(f.species_id,list);}}

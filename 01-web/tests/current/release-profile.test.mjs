@@ -60,11 +60,14 @@ test('manual transfer and one-deep recovery preserve both normal games without n
  const current=normal(),other=normal();E.discover(other,clown,'test',now,rng);const prepared=T.prepareImport(other,now);assert.ok(prepared.ok);const next=T.withRecovery(prepared.state,current,now);assert.deepEqual(next.importRecovery.original,current);assert.equal(T.portableState(next).importRecovery,undefined);assert.ok(T.prepareImport(next.importRecovery.original,now).ok);assert.deepEqual(current,normal());
 });
 test('normal breeding uses the full interval and cannot be skipped even with forged flags',()=>{
- const state=normal(),tank=E.createBreedingTank(state,'reef');E.discover(state,clown,'test',now,rng,tank.id);E.discover(state,clown,'test',now,rng,tank.id);for(const f of state.fish_instances)f.growth=40;E.refreshBreeding(state,now,rng);const key=Object.keys(state.breeding.timers)[0],timer=state.breeding.timers[key];assert.ok(timer);assert.equal(timer.interval,24*E.HOUR);assert.equal(timer.demo,false);timer.demo=true;state.settings.demo=true;assert.equal(E.skipBreedCheck(state,key,now,rng),false);
+ const state=normal(),first=E.discover(state,clown,'test',now,rng),tank=E.createBreedingTank(state,'reef');assert.ok(E.moveFish(state,first.uid,tank.id));E.discover(state,clown,'test',now,rng,tank.id);for(const f of state.fish_instances)f.growth=40;E.refreshBreeding(state,now,rng);const key=Object.keys(state.breeding.timers)[0],timer=state.breeding.timers[key];assert.ok(timer);assert.equal(timer.interval,24*E.HOUR);assert.equal(timer.demo,false);timer.demo=true;state.settings.demo=true;assert.equal(E.skipBreedCheck(state,key,now,rng),false);
 });
 
 test('normal offline breeding cannot create a save rejected by its own loader',()=>{
- const state=normal(),tanks=new Map(['reef','beach','river','cold-sea','warm-sea'].map(h=>[h,E.createBreedingTank(state,h).id]));
+ const state=normal(),habitats=['reef','beach','river','cold-sea','warm-sea'];
+ // This synthetic stress fixture has already discovered each habitat's resident.
+ state.dex.discovered=[...new Set(habitats.map(h=>CATALOG.find(sp=>compatibleRooms(sp).includes(h)).id))];
+ const tanks=new Map(habitats.map(h=>[h,E.createBreedingTank(state,h).id]));
  const species=CATALOG.filter(sp=>sp.kind!=='environment'&&compatibleRooms(sp).some(h=>tanks.has(h))).slice(0,170);
  assert.equal(species.length,170);
  for(const sp of species){const room=tanks.get(compatibleRooms(sp).find(h=>tanks.has(h)));E.discover(state,sp.id,'test',now,rng,room);E.discover(state,sp.id,'test',now,rng,room);}

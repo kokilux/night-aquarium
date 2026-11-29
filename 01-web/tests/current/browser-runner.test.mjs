@@ -17,6 +17,14 @@ test('browser runner retains logs, serial ordering and the failing suite exit st
  assert.match(await readFile(path.join(options.root,'test-results/fail.e2e.cjs.log'),'utf8'),/failure marker/);
  await assert.rejects(access(path.join(options.root,'should-not-run')));
 });
+test('responsive UI audit is mandatory in both browser CI jobs and builds both real profiles',async()=>{
+ const root=new URL('../../',import.meta.url),pkg=JSON.parse(await readFile(new URL('package.json',root),'utf8'));
+ assert.equal(pkg.scripts['test:ui'],'node tools/run-browser-suite.mjs collection-progression.e2e.cjs responsive-ui.e2e.cjs');
+ const workflow=await readFile(new URL('../.github/workflows/release-check.yml',root),'utf8'),matrix=workflow.split('  portable-save:')[1];
+ assert.ok(matrix);assert.match(matrix,/browser: \[chromium, webkit\]/);
+ for(const command of ['npm run build:pages','npm run build:release','npm run test:portable'])assert.ok(matrix.indexOf(command)>=0&&matrix.indexOf(command)<matrix.indexOf('npm run test:ui'));
+ assert.match(matrix,/^ {6}- run: npm run test:ui$/m);assert.ok(!matrix.includes('continue-on-error: true'));
+});
 test('browser runner bounds hung tests and refuses paths outside current suites',async t=>{
  const options=await fixture(t);assert.equal(await runBrowserSuites(['slow.e2e.cjs'],{...options,timeoutMs:200}),124);
  assert.match(await readFile(path.join(options.root,'test-results/slow.e2e.cjs.log'),'utf8'),/Timeout/);

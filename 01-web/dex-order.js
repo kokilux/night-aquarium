@@ -1,6 +1,7 @@
-// Presentation order only. Species IDs, original catalogue numbers and saves never change.
-// Coarse categories are deliberately visitor-friendly; within each category GBIF
-// order/family/genus bring related animals together rather than sprite shapes.
+// Presentation order only. Stable species IDs and saved individuals never change.
+// Each visitor-friendly group runs from common to mythic. GBIF taxonomy keeps
+// related animals together when their rarity is equal. No catalogue dependency:
+// catalog.js uses this comparator to assign the fixed, global display numbers.
 import taxonomy from './data/dex-taxonomy-221.json' with {type:'json'};
 const categories=[
  ['fish','魚'],['mammal','哺乳類'],['bird','鳥類'],['reptile','爬虫類'],['amphibian','両生類'],
@@ -25,8 +26,9 @@ export function dexGroup(sp){
  return 'other';
 }
 const cmp=(a,b)=>a<b?-1:a>b?1:0;
+const rarityRank={common:0,rare:1,epic:2,legendary:3,mythic:4};
 export function compareDex(a,b){
  const ta=taxonomy[a.id]||{},tb=taxonomy[b.id]||{};
- return rank[dexGroup(a)]-rank[dexGroup(b)]||cmp(ta.phylum||'',tb.phylum||'')||cmp(ta.order||'',tb.order||'')||cmp(ta.family||'',tb.family||'')||cmp(ta.genus||'',tb.genus||'')||cmp(a.scientific,b.scientific)||a.number-b.number;
+ return rank[dexGroup(a)]-rank[dexGroup(b)]||(rarityRank[a.rarity]??5)-(rarityRank[b.rarity]??5)||cmp(ta.phylum||'',tb.phylum||'')||cmp(ta.order||'',tb.order||'')||cmp(ta.family||'',tb.family||'')||cmp(ta.genus||'',tb.genus||'')||cmp(a.scientific||'',b.scientific||'')||cmp(a.id,b.id);
 }
 export function groupLabel(id){return categories.find(x=>x[0]===id)?.[1]||'その他';}

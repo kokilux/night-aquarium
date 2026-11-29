@@ -43,5 +43,5 @@ export function visualIndividualScale(f){
 }
 export function formatReference(cm){
  const n=Number(cm);if(!Number.isFinite(n)||n<=0)return '不明';
- return n>=100?`${Number((n/100).toFixed(2))}m`:`${n}cm`;
+ return n>=100?`${Number((n/100).toFixed(2))}m`:`${Number(n.toFixed(2))}cm`;
 }

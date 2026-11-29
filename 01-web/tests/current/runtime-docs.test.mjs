@@ -7,7 +7,7 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {CATALOG,ROOMS,DESTINATIONS,BY_ID} from '../../catalog.js';
-import {FIRST_EXPLORATION_SPECIES,HOUR} from '../../engine.js';
+import {FIRST_EXPLORATION_SPECIES,HOUR,explorationUnlockLevel} from '../../engine.js';
 
 const root=fileURLToPath(new URL('../../',import.meta.url)),repository=path.dirname(root),run=promisify(execFile);
 const text=relative=>readFile(path.join(root,relative),'utf8');
@@ -28,7 +28,7 @@ test('current generated care/species documents are reproducible and match live c
  const care=await text('CARE_AND_BREEDING.md'),species=await text('SPECIES_REVIEW.md'),pkg=JSON.parse(await text('package.json')),animals=CATALOG.filter(sp=>sp.kind!=='environment');
  for(const file of ['CARE_AND_BREEDING.md','SPECIES_REVIEW.md'])assert.equal(await readFile(path.join(temporary,file),'utf8'),await text(file),`${file} is stale: run npm run care:docs`);
  assert.ok(care.includes(`Web ${pkg.version}`));assert.ok(care.includes(`動物${animals.length}・環境${CATALOG.length-animals.length}`));assert.ok(care.includes(`${ROOMS.length}展示室`));assert.ok(care.includes(BY_ID[FIRST_EXPLORATION_SPECIES].name));
- for(const destination of DESTINATIONS)assert.ok(care.includes(`| ${destination.name} | ${destination.time/HOUR}時間 | ${destination.demo/1000}秒 |`));
+ for(const destination of DESTINATIONS)assert.ok(care.includes(`| ${destination.name} | ${destination.time/HOUR}時間 | ${destination.demo/1000}秒 | Lv.${explorationUnlockLevel(destination.id)}（発見${destination.unlock}種） |`));
  assert.equal(care.split('\n').filter(line=>/^\| \d+ \|/.test(line)).length,animals.length);assert.equal(species.split('\n').filter(line=>/^\| \d+ \|/.test(line)).length,CATALOG.length);
  assert.ok(!care.includes('Web 2.13'));assert.ok(!care.includes('環境10種'));assert.ok(species.includes('生成時に外部資料を再照合したものではありません'));
 });

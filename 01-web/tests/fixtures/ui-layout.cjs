@@ -28,7 +28,7 @@ async function inspectLayout(page){
   // Only these deliberately swipeable lists may extend beyond their viewport.
   // Do NOT exempt sheets or panels merely because overflow computes to auto.
   const scrollStrip=el=>el.closest('.room-switcher,.filters,.fish-list,.food-choices,.layout-item-list,.dex-status-filters,.dex-size-filters');
-  const panelSelector='.dex-filter-panel,.camera-bar,.name-edit,.collection-row,.settings-group,.backup-compare>div,.layout-controls,.modal-actions,.dex-filter-grid>label,.control-box,.fields,.dialog-head';
+  const panelSelector='.director-progress,.exhibit-empty,.bottom-nav,.dex-filter-panel,.camera-bar,.name-edit,.collection-row,.settings-group,.backup-compare>div,.layout-controls,.modal-actions,.dex-filter-grid>label,.control-box,.fields,.dialog-head';
   const shell=document.querySelector('.game-shell');
   if(shell){const r=rect(shell);if(r.left<-tolerance||r.right>innerWidth+tolerance||r.top<-tolerance||r.bottom>innerHeight+tolerance)report('shell-outside-viewport',shell,r);}
   if(document.documentElement.scrollWidth>document.documentElement.clientWidth+tolerance)report('document-overflow',document.documentElement,{scrollWidth:document.documentElement.scrollWidth,clientWidth:document.documentElement.clientWidth});
@@ -47,11 +47,11 @@ async function inspectLayout(page){
    // Title-bottom is scrollable on short screens; check its own viewport below.
    if(frame&&!el.closest('.title-bottom')&&!(r.top>=rect(frame).top-tolerance&&r.bottom<=rect(frame).bottom+tolerance))report('outside-fixed-height',el,{frame:name(frame),control:r,frameBounds:rect(frame)});
   }
-  for(const el of document.querySelectorAll('.sheet,.screen-content,.dex-filter-panel,.camera-bar,.settings-group,.layout-controls,.name-edit,.move-list,.pair-row,.dex-filter-grid,.backup-compare,.control-box,.fields,.dialog,.card,.hero,h1,h2,h3,p,label')){
+  for(const el of document.querySelectorAll('.sheet,.screen-content,.director-progress,.exhibit-empty,.bottom-nav,.dex-filter-panel,.camera-bar,.settings-group,.layout-controls,.name-edit,.move-list,.pair-row,.dex-filter-grid,.backup-compare,.control-box,.fields,.dialog,.card,.hero,h1,h2,h3,p,label')){
    if(!visible(el)||scrollStrip(el)||el.clientWidth<1)continue;
    if(el.scrollWidth>el.clientWidth+tolerance)report('content-overflow',el,{scrollWidth:el.scrollWidth,clientWidth:el.clientWidth});
   }
-  for(const selector of ['.setting-row','.detail-location','.page-title-row','.tank-under-actions','.pair-row','.dex-filter-actions','.journey-progress-head','.topbar','.hero','.dialog-head','.move-option']){
+  for(const selector of ['.bottom-nav','.director-progress-head','.setting-row','.detail-location','.page-title-row','.tank-under-actions','.pair-row','.dex-filter-actions','.journey-progress-head','.topbar','.hero','.dialog-head','.move-option']){
    for(const group of document.querySelectorAll(selector)){
     if(!visible(group))continue;const children=[...group.children].filter(el=>visible(el)&&getComputedStyle(el).position!=='absolute');
     for(let i=0;i<children.length;i++)for(let j=i+1;j<children.length;j++){

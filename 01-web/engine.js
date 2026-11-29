@@ -112,10 +112,20 @@ function note(f,text,now){if(!f.care)return;f.care.journal??=[];f.care.journal.u
 export function recordStage(s,f,now=Date.now()){if(!BY_ID[f.species_id])return;const stage=f.growth>=100?2:f.growth>=40?1:0,previous=f.stage;f.stage=stage;const a=s.dex.stages_recorded[f.species_id]??=[];if(!a.includes(stage))a.push(stage);if(Number.isFinite(previous)&&stage>previous)note(f,stage===2?'育成度がSになった':'育成度がAになった',now);}
 function uid(now,rng){return 'f_'+Math.floor(now).toString(36)+'_'+Math.floor(rng()*1e8).toString(36);}
 export function waterGroup(sp){return sp?.water==='fresh'?'fresh':sp?.water==='brackish'?'brackish':'marine';}
-function canEnterRoomBasic(s,id){const r=ROOMS.find(r=>r.id===id);return !!r&&((demoEnabled(s)&&s.settings.demo_showcase!==false)||currentDiscoveredCount(s)>=r.threshold);}
+// Read-only availability. A discovery opens every compatible habitat, even
+// when an old total-count threshold would have kept its new resident locked out.
+// Owned individuals also count: an older, incomplete dex must never hide them.
+function canEnterRoomBasic(s,id){
+ if(!ROOMS.some(r=>r.id===id))return false;
+ if(demoEnabled(s)&&s.settings.demo_showcase!==false)return true;
+ if((s.dex?.discovered||[]).some(species=>compatibleRooms(BY_ID[species]).includes(id)))return true;
+ return (s.fish_instances||[]).some(f=>BY_ID[f.species_id]&&(compatibleRooms(BY_ID[f.species_id]).includes(id)||parseTankId(displayRoom(f))?.habitat===id));
+}
 export function tankDefinition(s,id){const parsed=parseTankId(id);if(!parsed)return null;const base=ROOMS.find(r=>r.id===parsed.habitat);if(!base)return null;if(!parsed.breeding)return base;const custom=(s?.breeding_tanks||[]).find(t=>t.id===id);if(s&&!custom)return null;return {...base,id,name:custom?.name||'繁殖用水槽',short:custom?.name||'繁殖用水槽',breeding:true,habitat:parsed.habitat,theme:base.theme};}
 export function allTanks(s){return [...ROOMS,...(s?.breeding_tanks||[]).map(t=>tankDefinition(s,t.id)).filter(Boolean)];}
-export function createBreedingTank(s,habitat,name=''){if(!ROOMS.some(r=>r.id===habitat)||(s.breeding_tanks||[]).length>=MAX_BREEDING_TANKS)return null;s.breeding_tanks??=[];let n=1;while(s.breeding_tanks.some(t=>t.id===`breed:${habitat}:${n}`))n++;const tank={id:`breed:${habitat}:${n}`,habitat,name:String(name||'').trim().slice(0,24)||`繁殖用水槽 ${s.breeding_tanks.length+1}`};s.breeding_tanks.push(tank);ensureTankViews(s);return tank;}
+export function availableRooms(s){return ROOMS.filter(r=>canEnterRoom(s,r.id));}
+export function availableTanks(s){return allTanks(s).filter(t=>canEnterRoom(s,t.id));}
+export function createBreedingTank(s,habitat,name=''){if(!canEnterRoomBasic(s,habitat)||(s.breeding_tanks||[]).length>=MAX_BREEDING_TANKS)return null;s.breeding_tanks??=[];let n=1;while(s.breeding_tanks.some(t=>t.id===`breed:${habitat}:${n}`))n++;const tank={id:`breed:${habitat}:${n}`,habitat,name:String(name||'').trim().slice(0,24)||`繁殖用水槽 ${s.breeding_tanks.length+1}`};s.breeding_tanks.push(tank);ensureTankViews(s);return tank;}
 export function deleteBreedingTank(s,id){const idx=(s.breeding_tanks||[]).findIndex(t=>t.id===id);if(idx<0)return false;const habitat=s.breeding_tanks[idx].habitat;s.breeding_tanks.splice(idx,1);for(const f of s.fish_instances){if(f.room===id&&BY_ID[f.species_id]){f.room=compatibleRooms(BY_ID[f.species_id]).includes(habitat)?habitat:preferredRoom(BY_ID[f.species_id]);}}delete s.tank_views?.[id];ensureTankViews(s);return true;}
 export function ensureTankViews(s){
  s.tank_views??={};const byTank=new Map();
@@ -226,7 +236,12 @@ export function recordSynergyMoment(s,key,now=Date.now()){
 function hasEnvironment(s,f,id){return s.fish_instances.some(e=>e.species_id===id&&e.placed!==false&&e.room===f.room&&waterGroup(BY_ID[e.species_id])===waterGroup(BY_ID[f.species_id])&&fishSection(e)===fishSection(f));}
 export function conditionCounts(s,f){const counts={...s.tank.quantities};const keys={'草':'plants','砂':'sand'};for(const env of s.fish_instances){const sp=BY_ID[env.species_id],key=keys[sp?.tag];if(key&&sp?.kind==='environment'&&env.placed!==false&&env.room===f.room&&waterGroup(sp)===waterGroup(BY_ID[f.species_id])&&fishSection(env)===fishSection(f))counts[key]=(counts[key]||0)+1;}return counts;}
 export function canEnterRoom(s,id){const parsed=parseTankId(id);if(!parsed)return false;if(parsed.breeding&&!(s.breeding_tanks||[]).some(t=>t.id===id))return false;return canEnterRoomBasic(s,parsed.habitat);}
-export function canExplore(s,id){const d=DESTINATIONS.find(x=>x.id===id);return !!d&&((demoEnabled(s)&&s.settings.demo_showcase!==false)||currentDiscoveredCount(s)>=d.unlock);}
+// No new save fields or XP: archived IDs, duplicates and demo samples cannot
+// raise this level. Existing trips finish normally regardless of current gates.
+export const DIRECTOR_LEVEL_SIZE=10;
+export function directorLevel(s){return 1+Math.floor(currentDiscoveredCount(s)/DIRECTOR_LEVEL_SIZE);}
+export function explorationUnlockLevel(id){const d=DESTINATIONS.find(x=>x.id===id);return d?1+Math.ceil(d.unlock/DIRECTOR_LEVEL_SIZE):null;}
+export function canExplore(s,id){const level=explorationUnlockLevel(id);return level!==null&&((demoEnabled(s)&&s.settings.demo_showcase!==false)||directorLevel(s)>=level);}
 export function explorationDuration(s,id){const d=DESTINATIONS.find(x=>x.id===id);if(!d)return null;return IS_RELEASE&&!s.exploration.has_explored&&s.release_profile?.first_exploration_available===true?FIRST_EXPLORATION_MS:demoEnabled(s)?d.demo:d.time;}
 export function startExplore(s,id,now=Date.now(),spot=null){
  nextDaily(s,now);refreshStock(s,now);const ex=s.exploration,d=DESTINATIONS.find(x=>x.id===id);

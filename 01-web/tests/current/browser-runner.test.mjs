@@ -19,7 +19,7 @@ test('browser runner retains logs, serial ordering and the failing suite exit st
 });
 test('responsive UI audit is mandatory in both browser CI jobs and builds both real profiles',async()=>{
  const root=new URL('../../',import.meta.url),pkg=JSON.parse(await readFile(new URL('package.json',root),'utf8'));
- assert.equal(pkg.scripts['test:ui'],'node tools/run-browser-suite.mjs responsive-ui.e2e.cjs');
+ assert.equal(pkg.scripts['test:ui'],'node tools/run-browser-suite.mjs collection-progression.e2e.cjs responsive-ui.e2e.cjs');
  const workflow=await readFile(new URL('../.github/workflows/release-check.yml',root),'utf8'),matrix=workflow.split('  portable-save:')[1];
  assert.ok(matrix);assert.match(matrix,/browser: \[chromium, webkit\]/);
  for(const command of ['npm run build:pages','npm run build:release','npm run test:portable'])assert.ok(matrix.indexOf(command)>=0&&matrix.indexOf(command)<matrix.indexOf('npm run test:ui'));

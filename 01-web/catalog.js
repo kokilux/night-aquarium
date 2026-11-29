@@ -21,6 +21,8 @@ export const LIGHTS={moon:'月',warm:'暖色',blue:'青'};
 export const DECORS={plants:'水草',rock:'岩',sand:'砂'};
 // Each exhibit is a separate tank with a fixed water type. The broad biome
 // labels are suggestions, not claims that every species has identical needs.
+// threshold is historical metadata only. Availability now follows discovery of
+// a compatible organism (engine.availableRooms), not these old total counts.
 export const ROOMS=[
  {id:'cold-sea',name:'冷たい海の水槽',short:'冷たい海',en:'COLD SEA',water:'marine',theme:'冷たい海',threshold:0,biomes:['外洋'],featured:'Thunnus orientalis'},
  {id:'warm-sea',name:'暖かい海の水槽',short:'暖かい海',en:'WARM SEA',water:'marine',theme:'暖かい海',threshold:0,biomes:['外洋'],featured:'Rhincodon typus'},
@@ -116,13 +118,15 @@ export function legacyTankCandidate(sp,oldRoom,oldSection){
  }
  return null;
 }
+// Display order and collection milestones. Duration/IDs stay compatible with
+// already-started trips; the director level is derived from discoveries.
 export const DESTINATIONS=[
- {id:'open-ocean',name:'外洋',en:'OPEN OCEAN',time:10800000,demo:30000,unlock:0,subtitle:'広い海へ',color:'#6bb6b4'},
  {id:'coastal',name:'沿岸',en:'COASTAL WATERS',time:14400000,demo:45000,unlock:0,subtitle:'光の届く海辺へ',color:'#6bb6b4'},
- {id:'deep',name:'深海',en:'THE DEEP',time:21600000,demo:60000,unlock:60,subtitle:'光の少ない海へ',color:'#6bb6b4'},
- {id:'river',name:'川',en:'RIVER',time:10800000,demo:30000,unlock:0,subtitle:'流れる水辺へ',color:'#6bb6b4'},
- {id:'lake',name:'湖',en:'LAKE',time:10800000,demo:30000,unlock:0,subtitle:'静かな水辺へ',color:'#6bb6b4'},
- {id:'estuary',name:'河口',en:'ESTUARY',time:10800000,demo:30000,unlock:0,subtitle:'海と川の出会う場所へ',color:'#6bb6b4'}
+ {id:'river',name:'川',en:'RIVER',time:10800000,demo:30000,unlock:10,subtitle:'流れる水辺へ',color:'#6bb6b4'},
+ {id:'lake',name:'湖',en:'LAKE',time:10800000,demo:30000,unlock:20,subtitle:'静かな水辺へ',color:'#6bb6b4'},
+ {id:'estuary',name:'河口',en:'ESTUARY',time:10800000,demo:30000,unlock:30,subtitle:'海と川の出会う場所へ',color:'#6bb6b4'},
+ {id:'open-ocean',name:'外洋',en:'OPEN OCEAN',time:10800000,demo:30000,unlock:40,subtitle:'広い海へ',color:'#6bb6b4'},
+ {id:'deep',name:'深海',en:'THE DEEP',time:21600000,demo:60000,unlock:60,subtitle:'光の少ない海へ',color:'#6bb6b4'}
 ];
 export const RARITY={common:{name:'コモン',symbol:'●'},rare:{name:'レア',symbol:'◆'},epic:{name:'エピック',symbol:'✦'},legendary:{name:'レジェンダリー',symbol:'⬟'},mythic:{name:'ミシック',symbol:'✺'}};
 const sourceCatalog=[...rows,...expansion,...reviewed,...deepEstuary,...expansion219,...expansion220,...expansion222,...expansion223,...expansion224,...expansion226,...expansion228,...expansion229];

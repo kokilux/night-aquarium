@@ -125,7 +125,7 @@ const {inspectLayout,settleLayout,resizeForLayout}=require('../fixtures/ui-layou
    const numbers=await page.locator('.dex-cell .number').allTextContents();
    assert.deepEqual(numbers,C.DEX_CATALOG.map(sp=>String(sp.number).padStart(3,'0')));
    await audit(page,profile+'-dex');
-   for(const sort of ['number','name','found','group']){
+   for(const sort of ['number','name','found']){
     await page.locator('#dex-sort-select').selectOption(sort);
     await page.locator('#dex-search').fill(String(C.BY_ID[id].number));
     assert.equal(await page.locator('.dex-cell').getAttribute('data-id'),id);
@@ -162,11 +162,17 @@ const {inspectLayout,settleLayout,resizeForLayout}=require('../fixtures/ui-layou
   }
   const empty=base(false),unknown=await pageWith(empty,'normal');
   await unknown.page.locator('[data-action=start]').click();await audit(unknown.page,'normal-new-home');
-  await unknown.page.locator('.room-card[data-room=cold-sea]').click();await audit(unknown.page,'normal-empty-tank');
+  assert.equal(await unknown.page.locator('.room-card').count(),0);assert.equal(await unknown.page.locator('.breeding-home').count(),0);
+  await go(unknown.page,'explore');await audit(unknown.page,'normal-new-explore');
+  assert.equal(await unknown.page.locator('[data-action=explore-start]:enabled').count(),1);
   await go(unknown.page,'dex');await unknown.page.locator('#dex-search').fill('001');await unknown.page.locator('.dex-cell').click();await audit(unknown.page,'normal-undiscovered-species');
   assert.match(await unknown.page.locator('.sheet').innerText(),/まだ出会っていない/);await close(unknown.page);
   await unknown.page.locator('#dex-search').fill('not-a-known-species');await audit(unknown.page,'normal-empty-search');
   assert.equal(await unknown.page.locator('.dex-cell').count(),0);await unknown.context.close();
+
+  const remembered=base(false);remembered.dex.discovered=[E.FIRST_EXPLORATION_SPECIES];
+  const quiet=await pageWith(remembered,'normal');await quiet.page.locator('[data-action=start]').click();
+  await quiet.page.locator('.room-card[data-room=cold-sea]').click();await audit(quiet.page,'normal-empty-tank');await quiet.context.close();
 
   // A UI-only synthetic read response, not an authentication or backup test.
   const local=base(true),remote=base(true);remote.materials=7;

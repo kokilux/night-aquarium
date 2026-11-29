@@ -50,14 +50,16 @@ const {chromium}=require('playwright');
   },{demoKey:E.SAVE_KEY,demoRaw});
   await page.clock.install();await page.goto(url);await start(page);
   assert.equal(await page.evaluate(()=>typeof window.__game),'undefined');
-  assert.equal(await page.locator('.room-card').count(),14);assert.ok(await page.locator('.room-card.locked').count()>0);
+  assert.equal(await page.locator('.room-card').count(),0);assert.equal(await page.locator('[data-action=open-breeding-create]').count(),0);assert.ok(await page.locator('.exhibit-empty').isVisible());
   assert.equal(await page.locator('[data-key=demo],[data-key=demo_showcase],[data-action=skip],[data-action=adopt-showcase]').count(),0);
   assert.equal(await page.evaluate(demoKey=>window.testReads.includes(demoKey),E.SAVE_KEY),false);
   assert.equal(await page.evaluate(demoKey=>localStorage.getItem(demoKey),E.SAVE_KEY),demoRaw);
   let state=await saved(page);assert.equal(state.settings.demo,false);assert.equal(state.settings.demo_showcase,false);assert.equal(state.fish_instances.length,0);
-  assert.match(await page.locator('.home-guide').innerText(),/30秒/);
-  assert.ok(await page.locator('.home-guide').evaluate(el=>!!(el.compareDocumentPosition(document.querySelector('.room-grid'))&Node.DOCUMENT_POSITION_FOLLOWING)));
-  await page.locator('.home-guide [data-screen=explore]').click();
+  assert.equal(await page.locator('.home-guide,[data-action=open-light],[data-action=set-light]').count(),0);
+  await page.locator('.nav-item[data-screen=explore]').click();
+  assert.match(await page.locator('.first-journey-note').innerText(),/30秒/);
+  assert.equal(await page.locator('[data-action=explore-start]:enabled').count(),1);
+  assert.match(await page.locator('.director-progress').innerText(),/Lv.1/);
   await page.locator('[data-action=explore-start][data-id=coastal]').click();state=await saved(page);assert.equal(state.exploration.active.ends_at-state.exploration.active.started_at,30_000);
   await page.clock.fastForward(31_000);await page.locator('[data-action=ack-pending]').click();
   state=await saved(page);const fish=state.fish_instances[0];assert.equal(fish.species_id,idOfScientific('Trachurus japonicus'));assert.equal(fish.room,'cold-sea');assert.equal(state.fish_instances.length,1);
@@ -77,7 +79,7 @@ const {chromium}=require('playwright');
   await page.locator('[data-action=set-setting][data-key=text_size][data-value=larger]').click();
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth));
   assert.ok(await page.locator('#screen-content').evaluate(el=>el.scrollWidth<=el.clientWidth));
-  assert.ok((await page.locator('.header-icon').boundingBox()).height>=44);
+  assert.ok((await page.locator('.ticket-pill').boundingBox()).height>=44);
   console.log('NORMAL: 320px / largest in-game text has no horizontal overflow; primary header touch target is at least 44px');
   // No query-string override and even an injected demo toggle cannot enable it.
   await page.evaluate(()=>{const b=document.createElement('button');b.dataset.action='toggle-setting';b.dataset.key='demo';document.querySelector('#app').append(b);b.click();b.remove();});assert.equal((await saved(page)).settings.demo,false);
@@ -124,7 +126,7 @@ const {chromium}=require('playwright');
 
   const denied=await context(),deniedPage=await pageIn(denied);
   await deniedPage.addInitScript(()=>{const original=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,...options){return type==='webgl2'?null:original.call(this,type,...options);};});
-  await deniedPage.goto(url);await start(deniedPage);await deniedPage.locator('.room-card:not(.locked)').first().click();await deniedPage.locator('[data-action=graphics-info]').click();assert.match(await deniedPage.locator('[data-graphics-report]').inputValue(),/試行3/);assert.equal((await saved(deniedPage)).settings.demo,false);
+  await deniedPage.goto(url);await start(deniedPage);await settings(deniedPage);await deniedPage.locator('[data-action=graphics-info]').click();assert.match(await deniedPage.locator('[data-graphics-report]').inputValue(),/試行3/);assert.equal((await saved(deniedPage)).settings.demo,false);
   assert.ok(!requests.some(r=>r.path.includes('__yoru')||r.method==='POST'));assert.deepEqual(externalRequests,[],'no unsolicited third-party network requests');assert.deepEqual(errors,[]);
   console.log('NORMAL: denied WebGL diagnostics remain usable without a reset; no backup/API requests or uncaught page errors');
  }finally{for(const context of contexts)await context.close().catch(()=>{});if(browser)await browser.close();await new Promise(resolve=>server.close(resolve));}

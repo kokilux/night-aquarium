@@ -1,28 +1,30 @@
-// The application is self-contained; cache the PWA shell after the first online visit.
-// The version token below is replaced with package.json's version by `npm run build` (see build.mjs).
-const CACHE='night-aquarium-v%%APP_VERSION%%',PREFIX='night-aquarium-v';
-self.addEventListener('install',event=>{
- event.waitUntil((async()=>{
-  const cache=await caches.open(CACHE);
-  await cache.addAll(['./','./manifest.webmanifest','./assets/icon-192.png','./assets/icon-512.png']);
-  // These aliases are optional so installations that expose only the root still work.
-  await Promise.all(['./index.html','./yoru-no-suizokukan.html'].map(async url=>{
-   try{const response=await fetch(url);if(response.ok)await cache.put(url,response);}catch(_){}
-  }));
-  await self.skipWaiting();
- })());
-});
-self.addEventListener('activate',event=>{
- event.waitUntil((async()=>{const keys=await caches.keys();await Promise.all(keys.filter(key=>key.startsWith(PREFIX)&&key!==CACHE).map(key=>caches.delete(key)));await self.clients.claim();})());
-});
+// Generated public shell only. Never cache API, authenticated or arbitrary GETs.
+const PREFIX='yoru-%%APP_PROFILE%%:'+self.registration.scope+':',CACHE=PREFIX+'%%APP_VERSION%%:%%APP_REVISION%%';
+const PRECACHE=JSON.parse('%%PRECACHE_FILES%%'),FILES=JSON.parse('%%STATIC_FILES%%');
+const ALLOWED=new Set(FILES.map(file=>new URL(file,self.registration.scope).href));
+self.addEventListener('install',event=>event.waitUntil((async()=>{
+ const cache=await caches.open(CACHE);await cache.addAll(PRECACHE);await self.skipWaiting();
+})()));
+self.addEventListener('activate',event=>event.waitUntil((async()=>{
+ // Legacy origin-global caches and other profiles/scopes are deliberately left alone.
+ for(const name of await caches.keys())if(name.startsWith(PREFIX)&&name!==CACHE)await caches.delete(name);
+ await self.clients.claim();
+})()));
 self.addEventListener('fetch',event=>{
- // Backup data must always reach the server; never cache or replay it offline.
- if(event.request.method!=='GET'||new URL(event.request.url).pathname.includes('/__yoru/'))return;
+ if(event.request.method!=='GET'||event.request.headers.has('Authorization'))return;
+ const url=new URL(event.request.url);url.search='';url.hash='';
+ if(!ALLOWED.has(url.href))return;
  event.respondWith((async()=>{
+  let cache;try{cache=await caches.open(CACHE);}catch{ /* Online play still works when CacheStorage is unavailable. */ }
   try{
    const response=await fetch(event.request);
-   if(response.ok){try{const cache=await caches.open(CACHE);await cache.put(event.request,response.clone());}catch(_){}}
+   if(cache&&response.ok&&!response.redirected&&!/\bprivate\b/i.test(response.headers.get('Cache-Control')||'')){
+    try{await cache.put(url.href,response.clone());}catch{ /* Cache quota must not discard a successful network response. */ }
+   }
    return response;
-  }catch(_){return await caches.match(event.request)||new Response('オフラインです。初回は接続して開いてください。',{status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}});}
+  }catch{
+   try{const saved=cache&&await cache.match(url.href);if(saved)return saved;}catch{ /* Only this installation's current cache is eligible. */ }
+   return new Response('オフラインです。初回は接続して開いてください。',{status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}});
+  }
  })());
 });

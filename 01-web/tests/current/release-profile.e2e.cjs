@@ -18,7 +18,7 @@ const {chromium}=require('playwright');
  assert.equal(info.profile,'normal-v1');assert.equal(info.species,296);assert.equal(info.rooms,14);assert.equal(info.native,false);
  for(const [file,metadata] of Object.entries(info.files)){const bytes=fs.readFileSync(path.join(dist,file));assert.equal(metadata.bytes,bytes.length);assert.equal(metadata.sha256,createHash('sha256').update(bytes).digest('hex'));}
  const html=fs.readFileSync(path.join(dist,'index.html'),'utf8');
- assert.ok(!html.includes('/__yoru/'));assert.ok(!html.includes('yoru_preview_backup_meta'));assert.ok(!/window\.__game\s*=/.test(html));
+ assert.ok(!html.includes('/__yoru/'));assert.ok(!html.includes('yoru_preview_backup_meta'));assert.ok(!html.includes('preview-token'));assert.ok(!html.includes('yoru_preview_session'));assert.ok(!/window\.__game\s*=/.test(html));
  const server=http.createServer((req,res)=>{
   const pathname=new URL(req.url,'http://test.invalid').pathname;requests.push({path:pathname,method:req.method});
   const prefix=['/normal/','/second-copy/'].find(prefix=>pathname.startsWith(prefix));

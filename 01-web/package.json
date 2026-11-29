@@ -18,7 +18,8 @@
     "balance:check": "node tools/balance-check.mjs",
     "start": "node preview-server.mjs",
     "test:backup": "node tests/current/preview-backup.e2e.cjs",
-    "care:docs": "node tools/generate-real-docs.mjs"
+    "care:docs": "node tools/generate-real-docs.mjs",
+    "test:pwa": "node tests/current/service-worker.e2e.cjs"
   },
   "keywords": [],
   "license": "UNLICENSED",

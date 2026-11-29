@@ -28,6 +28,10 @@ const playwright=require('playwright');
   await page.goto(`http://127.0.0.1:${server.address().port}/normal/`);await start();assert.match(await page.locator('.home-guide').innerText(),/マアジ/);await settings();
   const before=await page.evaluate(key=>localStorage.getItem(key),key),bad=structuredClone(seed);bad.tank_views=['malformed'];await upload(bad);
   await page.locator('.transfer-notice').waitFor();assert.equal(await page.locator('[data-action=commit-import]').count(),0);assert.equal(await page.evaluate(key=>localStorage.getItem(key),key),before);
+  for(const [destination,duration] of [['coastal',3*E.HOUR],['deep',3*E.HOUR],['deep',6*E.HOUR-1],['reef',3*E.HOUR]]){
+   const shortened=structuredClone(seed);shortened.exploration.active.destination=destination;shortened.exploration.active.ends_at=shortened.exploration.active.started_at+duration;await upload(shortened);
+   assert.match(await page.locator('.transfer-notice').innerText(),/短縮タイマー/);assert.equal(await page.locator('[data-action=commit-import]').count(),0);assert.equal(await page.evaluate(key=>localStorage.getItem(key),key),before);
+  }
   await upload(seed);await page.locator('[data-action=commit-import]').click();assert.match(await page.locator('.modal-heading').innerText(),/たくさんのできごと/);assert.match(await page.locator('.modal-copy').innerText(),/510件/);await page.locator('[data-action=ack-pending]').click();
   assert.equal((await saved()).fish_instances[0].uid,result.uid);assert.deepEqual((await saved()).exploration.active,seed.exploration.active);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth));

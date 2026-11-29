@@ -75,3 +75,33 @@ test('normal offline breeding cannot create a save rejected by its own loader',(
  const total=state.pending.reduce((n,p)=>n+(p.type==='summary'?Object.values(p.counts).reduce((a,b)=>a+b,0):1),0);assert.equal(total,510);
  const checked=T.prepareImport(JSON.stringify(state),now+73*E.HOUR);assert.ok(checked.ok);assert.deepEqual(checked.state.fish_instances,state.fish_instances);assert.deepEqual(checked.state.pending,state.pending);
 });
+
+test('normal imports enforce each destination minimum, including coastal four hours and deep six hours',()=>{
+ for(const destination of DESTINATIONS)for(const duration of [0,30_000,3*E.HOUR,destination.time-1,destination.time,destination.time+2*E.HOUR]){
+  const state=normal();state.release_profile.first_exploration_available=false;state.exploration.has_explored=true;state.exploration.active={destination:destination.id,started_at:now,ends_at:now+duration,first:false,demo:false};
+  const before=structuredClone(state),prepared=T.prepareImport(state,now);assert.equal(prepared.ok,duration>=destination.time,`${destination.id}: ${duration}`);assert.deepEqual(state,before);
+  if(prepared.ok)assert.deepEqual(prepared.state.exploration.active,before.exploration.active);else assert.equal(prepared.reason,'timer');
+ }
+ for(const destination of ['constructor','__proto__','unknown']){
+  const state=normal();state.exploration.active={destination,started_at:now,ends_at:now+24*E.HOUR,first:false,demo:false};assert.equal(T.prepareImport(state,now).ok,false);
+ }
+});
+
+test('explicit legacy aliases use the mapped destination minimum, preserving longer old normal timers',()=>{
+ const aliases={coast:'open-ocean',fresh:'river','cold-sea':'open-ocean','warm-sea':'open-ocean','large-cold-sea':'open-ocean','large-warm-sea':'open-ocean',beach:'coastal',reef:'coastal','estuary-tropical':'estuary','estuary-north':'estuary'};
+ for(const [old,destination] of Object.entries(aliases)){
+  const minimum=DESTINATIONS.find(d=>d.id===destination).time;
+  for(const duration of [minimum-1,minimum,minimum+2*E.HOUR]){
+   const state=normal();delete state.release_profile;state.exploration.has_explored=true;state.exploration.active={destination:old,started_at:now,ends_at:now+duration,first:false,demo:false};
+   const before=structuredClone(state),prepared=T.prepareImport(state,now);assert.equal(prepared.ok,duration>=minimum,`${old} -> ${destination}`);assert.deepEqual(state,before);
+   if(prepared.ok)assert.deepEqual(prepared.state.exploration.active,{...before.exploration.active,destination});else assert.equal(prepared.reason,'timer');
+  }
+ }
+});
+
+test('only the explicitly marked legitimate normal intro gets the exact thirty-second exception',()=>{
+ const good=normal();E.startExplore(good,'coastal',now);assert.ok(T.prepareImport(good,now).ok);
+ const edits=[s=>{delete s.release_profile;},s=>{delete s.exploration.active.intro;},s=>{s.exploration.active.intro='true';},s=>{s.exploration.active.first=false;},s=>{s.release_profile.first_exploration_available=true;},s=>{s.exploration.active.destination='reef';},s=>{s.exploration.active.ends_at--;},s=>{s.exploration.active.ends_at++;},s=>{s.exploration.active.demo=true;}];
+ for(const edit of edits){const state=structuredClone(good);edit(state);const before=structuredClone(state),result=T.prepareImport(state,now);assert.equal(result.ok,false,edit.toString());assert.ok(['timer','demo'].includes(result.reason));assert.deepEqual(state,before);}
+ const before=structuredClone(good),prepared=T.prepareImport(good,now+1);assert.deepEqual(good,before);assert.deepEqual(prepared.state.exploration.active,before.exploration.active);
+});

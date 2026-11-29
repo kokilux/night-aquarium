@@ -3,6 +3,7 @@ import {AUTO_FOOD,FOOD_BY_ID,careProfile,canServe,resolvedFood} from './care-pro
 import {explorationPool,validExplorationSpot} from './exploration-spots.js';
 import {queuePending,compactPending} from './pending-events.js';
 import {IS_RELEASE,NORMAL_PROFILE,NORMAL_SAVE_KEY,FIRST_EXPLORATION_MS} from './app-profile.js';
+import {canonicalExplorationDestination} from './exploration-policy.js';
 export const SAVE_KEY=IS_RELEASE?NORMAL_SAVE_KEY:'yoru_aquarium_save_v5';
 export function demoEnabled(s){return !IS_RELEASE&&!!s.settings?.demo;}
 export const PREVIOUS_SAVE_KEY='yoru_aquarium_save_v4';
@@ -74,7 +75,7 @@ export function normalizeSave(s,now=Date.now()){
  if(!Array.isArray(s.breeding_tanks))s.breeding_tanks=[];
  {const seen=new Set();s.breeding_tanks=s.breeding_tanks.filter(t=>{if(!t||typeof t!=='object')return false;const parsed=parseTankId(t.id);if(!parsed?.breeding||seen.has(t.id))return false;seen.add(t.id);t.habitat=parsed.habitat;t.name=typeof t.name==='string'&&t.name.trim()?t.name.trim().slice(0,24):'繁殖用水槽';return true;}).slice(0,MAX_BREEDING_TANKS);}
  if(!s.tank_views||typeof s.tank_views!=='object'||Array.isArray(s.tank_views))s.tank_views={};
- {const destMap={coast:'open-ocean',fresh:'river','cold-sea':'open-ocean','warm-sea':'open-ocean','large-cold-sea':'open-ocean','large-warm-sea':'open-ocean',beach:'coastal',reef:'coastal','estuary-tropical':'estuary','estuary-north':'estuary'};const fixDest=x=>{if(x&&destMap[x.destination])x.destination=destMap[x.destination];if(x)delete x.spot;};
+ {const fixDest=x=>{const destination=x&&canonicalExplorationDestination(x.destination);if(destination)x.destination=destination;if(x)delete x.spot;};
   if(s.exploration?.active)fixDest(s.exploration.active);
   for(const item of s.welcome_back?.items||[])fixDest(item);
   for(const item of s.pending||[])fixDest(item);}

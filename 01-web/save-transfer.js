@@ -1,11 +1,13 @@
 // Validate untrusted files before they can replace local data. An import is
 // prepared on a clone, never on the live state. No network or cloud is involved.
 import * as E from './engine.js';
-import {IS_RELEASE,normalSaveIssue} from './app-profile.js';
+import {IS_RELEASE} from './app-profile.js';
+import {normalSaveIssue} from './normal-save-policy.js';
 import {MAX_PENDING_EVENTS,PENDING_SUMMARY_TYPES} from './pending-events.js';
 import {BY_ID,ROOMS,DESTINATIONS,parseTankId} from './catalog.js';
 import {FOOD_BY_ID} from './care-profiles.js';
 import {validExplorationSpot} from './exploration-spots.js';
+import {LEGACY_EXPLORATION_DESTINATIONS} from './exploration-policy.js';
 import {LAYOUT_BOUNDS,validLayoutScope,validDecorSlot} from './decor-layout.js';
 
 export const MAX_IMPORT_BYTES=5*1024*1024;
@@ -20,7 +22,7 @@ const text=(x,max=200)=>typeof x==='string'&&x.length<=max;
 // Prototype names must not be accepted as dictionary keys in the old engine.
 const safeId=x=>text(x,150)&&x.length>0&&/^[A-Za-z0-9_\-:.]+$/.test(x)&&!(x in Object.prototype);
 const listOf=(a,test,max)=>Array.isArray(a)&&a.length<=max&&a.every(test);
-const roomIds=new Set([...ROOMS.map(x=>x.id),'current','beach','river','estuary']),destinationIds=new Set([...DESTINATIONS.map(x=>x.id),'coast','fresh','cold-sea','warm-sea','large-cold-sea','large-warm-sea','beach','reef','estuary-tropical','estuary-north']),lights=new Set(['moon','warm','blue']);
+const roomIds=new Set([...ROOMS.map(x=>x.id),'current','beach','river','estuary']),destinationIds=new Set([...DESTINATIONS.map(x=>x.id),...Object.keys(LEGACY_EXPLORATION_DESTINATIONS)]),lights=new Set(['moon','warm','blue']);
 const validTankId=x=>!!parseTankId(x)||roomIds.has(x);
 const bool=x=>typeof x==='boolean';
 const has=(obj,key)=>Object.prototype.hasOwnProperty.call(obj,key);

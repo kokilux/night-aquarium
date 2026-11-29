@@ -44,9 +44,7 @@ export function parseTankId(id){
  if(isBreedingTankId(id)){const habitat=id.split(':')[1];if(ROOM_BY_ID[habitat])return {id,habitat,breeding:true};}
  return null;
 }
-export const tankWater=id=>roomWater(id);
 export const roomSupports=(id,water)=>roomWater(id)===water;
-export const homeForWater=water=>water==='fresh'?'river':water==='brackish'?'estuary-tropical':'cold-sea';
 const COASTAL_SHALLOW=new Set([
  'Zostera marina','Sargassum horneri','Halocynthia roretzi','Mytilus unguiculatus',
  'Heterodontus japonicus','Patiria pectinifera','Orectolobus japonicus',
@@ -99,11 +97,6 @@ export function compatibleRooms(sp){
  if(sp.biome==='砂地'||COASTAL_SHALLOW.has(sp.scientific))return ['beach'];
  return temperatureRooms(sp);
 }
-export function compatibleTankIds(sp,state){
- const rooms=compatibleRooms(sp);
- const breeding=(state?.breeding_tanks||[]).filter(t=>rooms.includes(t.habitat)).map(t=>t.id);
- return [...rooms,...breeding];
-}
 export function isCompatibleTank(sp,tankId,state){
  const parsed=parseTankId(tankId);if(!parsed)return false;
  if(!compatibleRooms(sp).includes(parsed.habitat))return false;
@@ -111,8 +104,6 @@ export function isCompatibleTank(sp,tankId,state){
  return true;
 }
 export function preferredRoom(sp){return compatibleRooms(sp)[0]||'cold-sea';}
-export function legacyExhibitSection(){return null;}
-export function exhibitSection(){return null;}
 export function legacyTankCandidate(sp,oldRoom,oldSection){
  if(oldRoom==='beach'||oldRoom==='reef'||oldRoom==='deep')return oldRoom;
  if(oldRoom==='river')return oldSection==='lake'?'lake':'river';

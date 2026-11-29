@@ -1,15 +1,15 @@
 import {dexGroup,groupLabel,compareDex} from './dex-order.js';
-import {AWARD_THRESHOLDS,CATALOG,BY_ID,ARCHIVE_BY_ID,idOfScientific,EVOLUTIONS,POOLS,ROOMS,DESTINATIONS,RARITY,LIGHTS,DECORS,poolWeight,preferredRoom,compatibleRooms,parseTankId} from './catalog.js';
+import {AWARD_THRESHOLDS,CATALOG,BY_ID,ARCHIVE_BY_ID,idOfScientific,ROOMS,DESTINATIONS,RARITY,LIGHTS,DECORS,preferredRoom,compatibleRooms} from './catalog.js';
 import * as E from './engine.js';
 import * as P from './progress.js';
 import {AquariumScene} from './aquarium-scene.js';
 import {VoxelJourneyScene} from './voxel-journey-scene.js';
 import {MAX_IMPORT_BYTES,prepareImport,withRecovery,portableState} from './save-transfer.js';
-import {AUTO_FOOD,FOODS,FOOD_BY_ID,careProfile,canEat,canServe} from './care-profiles.js';
-import {SIZE_CLASSES,sizeClass,sizeClassLabel,visualLength,visualIndividualScale,formatReference} from './size-classes.js';
+import {AUTO_FOOD,FOODS,FOOD_BY_ID,careProfile,canServe} from './care-profiles.js';
+import {SIZE_CLASSES,formatReference} from './size-classes.js';
 import {journeyProgress,JOURNEY_STAGES} from './journey.js';
-import {spotsFor,explorationSpot,explorationPool,explorationName,validExplorationSpot} from './exploration-spots.js';
-import {personalityFor,speciesGesture} from './personality.js';
+import {explorationPool,explorationName} from './exploration-spots.js';
+import {personalityFor} from './personality.js';
 import * as L from './decor-layout.js';
 import * as Demo from './demo-showcase.js';
 import {PreviewBackup} from './preview-backup.js';
@@ -77,7 +77,6 @@ function load(){
 }
 let state=load(),screen='title',lastRenderedScreen=null,currentRoom='current',currentWater='marine',currentSection=null,tankPage=0,dexFilter='すべて',dexStatus='all',dexSize='all',dexQuery='',modal=null,toastTimer=null,selectedFood='auto',breedingOpen=false,foodPickerOpen=false;
 // Transient navigation choices never rewrite or migrate saved fish.
-const rememberedSections={},selectedSpots={};
 let lastTankRenderedRoom=null;
 let lastSceneSignature=null,modalOpener=null,modalOpenerSelector=null,modalOpenerScreen=null;const modalScrolls=new Map(),modalDrafts=new Map();
 let lastCareMinute=null,pendingImport=null,transferNotice='',importRequestSeq=0,dexComposing=false,dexRefreshPending=false;
@@ -172,7 +171,7 @@ function tutorialCard(){const t=state.tutorial;if(t.explore&&t.discover&&t.pet)r
  else if(t.discover&&!t.pet){title='仲間に、会いにいこう。';copy='水槽の魚をタップして、そっとなでてみましょう。';action='room';attr='data-room="current"';label='水槽をのぞく';}
  return `<section class="home-guide"><div class="guide-top">${ico('spark',13)} はじめての３ステップ</div><h3 class="guide-title">${title}</h3><p class="guide-copy">${copy}</p><div class="guide-steps"><span class="${t.explore?'done':''}">${t.explore?'✓':'01'} 探索</span><span class="${t.discover?'done':''}">${t.discover?'✓':'02'} 発見</span><span class="${t.pet?'done':''}">${t.pet?'✓':'03'} なでる</span></div><button class="primary-btn guide-button" data-action="${action}" ${attr}>${label} ${ico('arrow',14)}</button></section>`;}
 function suggestionBody(now=Date.now()){
- const idea=P.nextSuggestion(state,now);let title='',copy='',action='',attrs='';
+ const idea=P.nextSuggestion(state,now);let title,copy,action,attrs;
  if(idea.kind==='evolution'){const f=state.fish_instances.find(x=>x.uid===idea.uid);if(!f)return '';title=`${esc(displayName(f))}に、新しい可能性`;copy='進化の条件がそろいました。詳しく見てみましょう。';action='suggestion-evolution';attrs=`data-uid="${esc(f.uid)}"`;}
  else if(idea.kind==='care'){const room=ROOMS.find(r=>r.id===idea.room);title='おなかのすいた仲間がいます';copy=`${esc(room?.short||'展示室')}・${waterLabels[idea.water]}に${idea.count}匹。えさはあと${idea.remaining}回。`;action='suggestion-care';attrs=`data-room="${esc(idea.room)}" data-water="${esc(idea.water)}" data-section="${esc(idea.section||'')}"`;}
  else if(idea.kind==='collection'){title=`次の館長賞まで、あと${idea.remaining}種`;copy=idea.exploring?'探索から帰るのを、ゆっくり待ちましょう。':'探索で、まだ知らない仲間に会いにいきましょう。';action='go';attrs='data-screen="explore"';}
@@ -206,8 +205,6 @@ const sexLabel=f=>f.sex==='male'?'♂ オス':f.sex==='female'?'♀ メス':'—
 // Open-water pages with many very large specimens use fewer models so that
 // the existing size ratios remain legible rather than stacking into one blob.
 function tankPageSize(){return E.MAX_DISPLAY_PER_PAGE;}
-function availableSections(){return [];}
-function initialSection(){return null;}
 function sceneHabitatFor(room){const def=E.tankDefinition(state,room);return def?.habitat||def?.id||room;}
 function displayPagesFor(room,water){
  const fish=Demo.waterDisplay(state,room,water,null),animals=fish.filter(f=>BY_ID[f.species_id].kind!=='environment');
@@ -381,7 +378,7 @@ function endModal(restore=true){
 function closeModal(){endModal();pumpPending();}
 function modalWrap(content,close=true){const labels={'graphics-info':'3D表示の診断',pending:'お知らせ',fish:'仲間の詳細',roster:'同じ種類の個体一覧',collection:'なかま・配置',species:'図鑑の詳細',decor:'水槽のかざり',layout:'水槽の模様替え',moments:'ふたりのワンシーン','size-compare':'水槽の大きさ比べ',light:'水槽のあかり',move:'展示室を選ぶ',reset:'初期化の確認','import-confirm':'セーブの読み込み確認','restore-confirm':'読み込み前に戻す確認','backup-conflict':'セーブの確認','breeding-create':'繁殖用水槽を作る','material-info':CUBE_NAME};return `<div class="sheet ${close?'has-close':''}" role="dialog" aria-modal="true" aria-label="${esc(labels[modal?.type]||'詳細')}" tabindex="-1">${close?`<div class="sheet-bar"><button class="sheet-close" data-action="close-modal" aria-label="閉じる">${ico('close',16)}</button></div>`:''}${content}</div>`;}
 function pendingBody(event){if(event.type==='award'){const previous=E.currentDiscoveredCount(state)<event.threshold;return `<div class="modal-center"><div class="modal-fish-frame" style="color:#e2c58b">${ico('spark',65)}</div><h2 class="modal-heading">${previous?'前版の館長賞':'館長賞'}</h2><p class="modal-copy">${previous?`前版の図鑑で ${event.threshold} 種を集めた記録です。新しい図鑑の進捗とは別に保存されています。`:`図鑑に ${event.threshold} 種が集まりました。<br>探索券とえさを、上限の範囲でお届けしました。`}</p><div class="modal-actions"><button class="primary-btn" data-action="ack-pending">ありがとう</button></div></div>`;}
- const r=event.result||{},sp=BY_ID[r.id],stored=!!(r.uid&&state.fish_instances.find(f=>f.uid===r.uid)?.placed===false&&sp?.kind!=='environment'),prefix=event.type==='birth'?'A LITTLE NEW LIFE':event.type==='today'?'TODAY’S FRIEND':event.type==='evolution'?'EARLIER RECORD':'WELCOME BACK';
+ const r=event.result||{},sp=BY_ID[r.id],stored=!!(r.uid&&state.fish_instances.find(f=>f.uid===r.uid)?.placed===false&&sp?.kind!=='environment');
  let title,copy,image;
  if(r.type==='fish'&&sp){title=event.type==='birth'?'赤ちゃんが生まれました':event.type==='evolution'?'前版の仲間の記録':r.known?'同じ種類の仲間がきました':'新しい仲間がきました';copy=stored?`${esc(sp.name)}は水槽がいっぱいのため、お迎え待ちです。空きのある水槽に配置できます。`:event.type==='birth'?`${esc(sp.name)}の小さな命が、水槽に加わりました。`:`${esc(sp.name)}が、水槽に加わりました。`;image=img(sp,'modal-fish');}
  else if(r.type==='duplicate'&&sp){title=CUBE_NAME+'を発見';copy=`${esc(sp.name)}は上限のため、${CUBE_NAME}1個になりました。`;image=cubeIcon(96);}
@@ -390,20 +387,6 @@ function pendingBody(event){if(event.type==='award'){const previous=E.currentDis
  else if(r.type==='material'){title=CUBE_NAME+'を発見';copy='1個手に入れました';image=cubeIcon(96);}
  else {title='探索が終わりました';copy='水族館に戻りました。';image=ico('spark',64);}
  return `<div class="modal-center"><div class="modal-fish-frame">${image}</div><h2 class="modal-heading">${title}</h2><p class="modal-copy">${copy}</p>${event.type==='evolution'?'<p class="sheet-foot">前版で受け取ったお知らせです。記録はセーブに保管されています。</p>':''}<div class="modal-actions"><button class="primary-btn" data-action="ack-pending" data-route="${r.type==='fish'&&sp?(stored?'collection':'tank'):''}">${r.type==='fish'&&sp?(stored?'配置をえらぶ':'水槽で会う'):'確認する'} ${ico('arrow',15)}</button></div></div>`;}
-function requirementLabel(item){
- if(item.type==='growth')return `育成度 ${item.current} / ${item.target}（${item.target===100?'S':'A'}）`;
- if(item.type==='light')return item.mode==='seen'?`ライト「${LIGHTS[item.id]}」を体験 · ${item.met?'体験済み':'未体験'}`:`ライト「${LIGHTS[item.id]}」 · 現在 ${LIGHTS[item.current]}`;
- if(item.type==='count')return `${DECORS[item.id]} ${item.current} / ${item.target}`;
- if(item.type==='tag')return `ゲーム属性「${item.id}」の環境種 · ${item.met?'展示中':'未展示'}`;
- if(item.type==='dex')return `図鑑 ${item.current} / ${item.target} 種`;
- if(item.type==='synergies')return `現在の共生 ${item.current} / ${item.target} 組`;
- return '条件';
-}
-function evolutionSection(f,opts){
- const needsLight=opts.some(o=>!o.already&&o.requirements.some(r=>r.type==='light'&&!r.met));
- const rows=opts.map(o=>{const done=o.requirements.filter(x=>x.met).length,total=o.requirements.length;return `<div class="evo-row ${o.ready&&!o.already?'evo-ready':''}" data-evolution-id="${esc(o.id)}"><div class="evo-row-head"><strong>${o.already?esc(o.name):'？？？'}</strong><span>${o.already?'✓ 発見済み':o.ready?'✦ 条件達成':`${done} / ${total} 達成`}</span></div><ul class="evo-checklist">${o.requirements.map(item=>`<li class="${item.met?'met':'unmet'}"><span class="evo-flag">${item.met?'✓ 達成':'○ 未達成'}</span><span>${esc(requirementLabel(item))}</span></li>`).join('')}</ul>${o.ready&&!o.already?`<button class="primary-btn" data-action="evolve" data-uid="${esc(f.uid)}" data-id="${esc(o.id)}">新しい姿を発見 ${ico('spark',13)}</button>`:''}</div>`;}).join('');
- return `<div class="evo-title" id="evo-title" tabindex="-1">進化のヒント</div><p class="sheet-foot">条件ごとに達成状況を表示します。かざりと同じ水槽に展示中の環境種を合算し、共生は現在成立している組数で判定します。</p>${needsLight?'<button class="small-link light-shortcut" data-action="open-light">ライトを1回切り替える →</button>':''}${rows||'<p class="sheet-foot">この仲間の分岐は、ここまでです。</p>'}`;
-}
 function placementLabel(f){
  const def=E.tankDefinition(state,E.displayRoom(f));
  return def?.name||'展示室';
@@ -432,10 +415,10 @@ function rosterBody(sp){
  return `<div class="roster-header"><div><h2 class="modal-heading">${esc(sp.name)}のなかま</h2><p class="modal-copy">${fish.length}匹からえらぶ。</p></div>${img(sp,'roster-art')}</div><div class="roster-list">${fish.map((f,i)=>{const room=ROOMS.find(r=>r.id===E.displayRoom(f)),env=sp.kind==='environment',value=env?'環境種':`${sexLabel(f)} · 育成 ${f.growth}/100 · おなか ${E.satietyAt(f)}`;return `<button class="roster-item" data-action="fish" data-uid="${esc(f.uid)}" aria-label="${esc(displayName(f))} ${i+1}番を詳しく見る"><span><strong>${esc(displayName(f))} <small>0${i+1}</small></strong><small>${esc(room?.short||'展示室')} · ${waterLabels[E.waterGroup(sp)]}</small><small>${esc(value)}</small></span>${ico('arrow',15)}</button>`;}).join('')}</div>`;
 }
 function fishBody(f){
- const sp=BY_ID[f.species_id],opts=E.evolutionOptions(state,f),remaining=Math.max(0,10-state.daily.pet_count),env=sp.kind==='environment',profile=env?null:careProfile(sp);
+ const sp=BY_ID[f.species_id],remaining=Math.max(0,10-state.daily.pet_count),env=sp.kind==='environment',profile=env?null:careProfile(sp);
  const label=sp.number?`NO. ${String(sp.number).padStart(3,'0')}`:'前バージョンのなかま';
  const traits=speciesFacts(sp);
- const partner=env?null:E.partnerCost(state,f.uid),notFoods=env?[]:FOODS.filter(x=>!profile.foods.includes(x.id)),parents=(f.parents||[]).map(uid=>state.fish_instances.find(x=>x.uid===uid)).filter(Boolean);
+ const partner=env?null:E.partnerCost(state,f.uid),parents=(f.parents||[]).map(uid=>state.fish_instances.find(x=>x.uid===uid)).filter(Boolean);
  const care=env?`<p class="sheet-foot">環境種は水底に展示します。しまうと共生の判定には使えません。魚と異なる生き物のため、このゲームでは餌・繁殖の対象外です。</p><button class="primary-btn" style="width:100%;margin-top:12px" data-action="toggle-env" data-uid="${esc(f.uid)}">${f.placed===false?'この水槽に展示する':'展示をしまう'}</button>`:`<div class="identity-line"><span>${esc(sexLabel(f))}</span><span>おなか <b data-detail-satiety="${esc(f.uid)}">${E.satietyAt(f)} / 100</b></span></div>
  <div class="stats-line"><span>育成度 <b>${f.growth} / 100</b></span><span>${f.growth>=100?'S':f.growth>=40?'A':'育成中'} · 好感度 ${f.affinity||0}</span></div><div class="growth-bar"><span style="width:${f.growth}%"></span></div>
  <div class="detail-controls"><button class="primary-btn" data-action="pet-modal" data-uid="${esc(f.uid)}">${ico('heart',15)} <span>なでる<br><small>好感度 あと${remaining}回</small></span></button><button class="secondary-btn" data-action="material" data-uid="${esc(f.uid)}" ${state.materials<1||f.growth>=100?'disabled':''}>${cubeIcon(22)} <span>栄養キューブ<br><small>育成＋10 · 1個（所持 ${state.materials}）</small></span></button></div>
@@ -504,7 +487,7 @@ function renderModal(options={}){if(!modal){endModal(false);return;}const oldShe
  else if(modal.type==='layout'){content=layoutBody();}
  else if(modal.type==='moments'){content=momentsBody();}
  else if(modal.type==='size-compare'){content=sizeCompareBody();}
- else if(modal.type==='light'){content=`<h2 class="modal-heading">水槽のあかり</h2><p class="modal-copy">今夜の気分に合わせて。複数のライトを求める条件は、同じ仲間で順に切り替えて体験します。</p><div class="decor-list">${Object.entries(LIGHTS).map(([id,name])=>`<button class="decor-option ${state.tank.light===id?'on':''}" data-action="set-light" data-id="${id}"><span>${id==='moon'?'☾':id==='warm'?'☼':'◇'}　${name}のライト</span><span>${state.tank.light===id?'選択中 ✓':'選ぶ'}</span></button>`).join('')}</div>`;}
+ else if(modal.type==='light'){content=`<h2 class="modal-heading">水槽のあかり</h2><p class="modal-copy">今夜の気分に合わせて。複数のライトを求める条件は、同じ仲間で順に切り替えて体験します。</p><div class="decor-list">${Object.entries(LIGHTS).map(([id,name])=>`<button class="decor-option ${state.tank.light===id?'on':''}" data-action="set-light" data-id="${id}"><span>${id==='moon'?'☾':id==='warm'?'☼':'◇'} ${name}のライト</span><span>${state.tank.light===id?'選択中 ✓':'選ぶ'}</span></button>`).join('')}</div>`;}
  else if(modal.type==='breeding-create'){content=`<h2 class="modal-heading">繁殖用水槽を作る</h2><p class="modal-copy">環境を選んでください（${state.breeding_tanks.length} / ${E.MAX_BREEDING_TANKS}）。</p><div class="move-list">${ROOMS.map(r=>`<button class="move-option" data-action="create-breeding" data-habitat="${r.id}"><span>${esc(r.name)}</span><span>${esc(r.theme)}</span></button>`).join('')}</div>`;}
  else if(modal.type==='move'){const f=state.fish_instances.find(x=>x.uid===modal.uid);if(!f){closeModal();return;}content=moveBody(f);}
  else if(modal.type==='import-confirm'){
@@ -675,7 +658,7 @@ function handle(e){const b=e.target.closest('[data-action]');if(!b||b.disabled)r
  if(a==='moment-play'){
   if(!scene.renderer){toast('この端末ではワンシーンの3D表示ができません');return;}
   const pair=E.findSynergyLocation(state,b.dataset.key);if(!pair||!E.canEnterRoom(state,pair.room)){toast('まず同じ水槽に展示しましょう');return;}
-  currentRoom=pair.room;currentWater=pair.water;const subject=state.fish_instances.find(f=>f.uid===pair.fishUid);currentSection=null;{const pages=displayPagesFor(currentRoom,currentWater);const ix=pages.findIndex(pg=>pg.some(x=>x.uid===pair.fishUid));tankPage=Math.max(0,ix);}scene.resetView();screen='tank';endModal(false);render();
+  currentRoom=pair.room;currentWater=pair.water;currentSection=null;{const pages=displayPagesFor(currentRoom,currentWater);const ix=pages.findIndex(pg=>pg.some(x=>x.uid===pair.fishUid));tankPage=Math.max(0,ix);}scene.resetView();screen='tank';endModal(false);render();
   $('#room-scene')?.scrollIntoView({behavior:'auto',block:'center'});requestAnimationFrame(()=>{scene.setMomentPairs([pair],`${currentRoom}:dex`);if(!scene.playMoment(pair.key))toast('えさの時間が終わってから、もう一度ご覧ください');});return;
  }
  if(a==='open-size-compare'){openModal({type:'size-compare'});return;}
@@ -727,7 +710,7 @@ document.addEventListener('keydown',e=>{
   if(!sheet.contains(active)||(e.shiftKey&&active===first)||(!e.shiftKey&&active===last)){e.preventDefault();(e.shiftKey?last:first).focus();}
  }
 });
-let lastSave=0,hiddenAt=null,lastBackupRetry=0;let refreshTimer;function startRefreshTimer(){refreshTimer=setInterval(()=>{if(document.hidden)return;const now=Date.now();if(backup.status==='offline'&&now-lastBackupRetry>=30000){lastBackupRetry=now;backup.connect();}const r=E.refresh(state,now);if(r.changed){save();if(screen!=='title'){render();if(modal&&modal.type!=='pending'&&!layoutDrag)renderModal();pumpPending();}}else if(now-lastSave>30000){save();lastSave=now;}updateClocks();},500);}
+let lastSave=0,hiddenAt=null,lastBackupRetry=0;function startRefreshTimer(){setInterval(()=>{if(document.hidden)return;const now=Date.now();if(backup.status==='offline'&&now-lastBackupRetry>=30000){lastBackupRetry=now;backup.connect();}const r=E.refresh(state,now);if(r.changed){save();if(screen!=='title'){render();if(modal&&modal.type!=='pending'&&!layoutDrag)renderModal();pumpPending();}}else if(now-lastSave>30000){save();lastSave=now;}updateClocks();},500);}
 document.addEventListener('visibilitychange',()=>{
  if(!appBootstrapped)return;if(document.hidden){if(hiddenAt===null){hiddenAt=Date.now();state.last_seen=hiddenAt;}save();backup.flush();return;}
  const now=Date.now();if(hiddenAt!==null){state.last_seen=hiddenAt;hiddenAt=null;}const r=E.refreshForReturn(state,now);if(r.changed||r.welcomeCreated){save();render();if(modal&&modal.type!=='pending'&&!layoutDrag)renderModal();pumpPending();}

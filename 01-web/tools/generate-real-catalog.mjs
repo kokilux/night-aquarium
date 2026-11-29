@@ -36,7 +36,7 @@ function area(n,ref){
  return '分布は種別資料を参照';
 }
 function habitat(row,ref){
- const [id,name,sci,zone]=row,ec=(ref.ecology||'').toLowerCase();
+ const [, ,sci,zone]=row,ec=(ref.ecology||'').toLowerCase();
  const exceptions={'Oncorhynchus keta':'海と川を行き来し、産卵期に川へ遡上','Anguilla japonica':'成長期は川や河口、産卵は海','Toxotes jaculatrix':'河口・マングローブの汽水域、淡水にも入る','Zostera marina':'波の穏やかな浅海の砂泥底','Elodea densa':'湖沼や河川の水中','Sargassum horneri':'浅い海の岩上','Mauremys japonica':'河川・池・湿地など、水辺と陸上','Patiria pectinifera':'沿岸の岩礁や砂底','Octopus sinensis':'沿岸の砂地や岩礁','Heliocidaris crassispina':'沿岸の浅い岩場',
   'Trachemys scripta':'川や池・湿地など、水辺と陸上','Hemicentrotus pulcherrimus':'沿岸の浅い岩場','Phoca vitulina':'浅い沿岸・河口と、休息する海岸','Enhydra lutris':'浅い沿岸の岩場や海藻林','Dugong dugon':'浅い沿岸の海草藻場','Phycodurus eques':'温帯の浅い海、海藻や海草の生える岩礁','Mobula birostris':'外洋や島の周りの海','Balaenoptera musculus':'沖合の海を季節的に回遊'};
  let h=exceptions[sci];

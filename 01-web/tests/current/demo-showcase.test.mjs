@@ -30,7 +30,7 @@ test('all 200 demo entries and every room are available without adding or changi
 });
 
 test('demo preview excludes existing real fish, avoids UID collisions, and is removable without data loss',()=>{
- const s=E.createInitial(now),result=E.discover(s,'real_170','test',now,()=>.5);s.fish_instances[0].nickname='ほんもの';s.fish_instances[0].uid='showcase_sp_060';s.pending=[];
+ const s=E.createInitial(now);E.discover(s,'real_170','test',now,()=>.5);s.fish_instances[0].nickname='ほんもの';s.fish_instances[0].uid='showcase_sp_060';s.pending=[];
  const before=structuredClone(s),samples=Demo.showcaseSamples(s);assert.equal(samples.length,CATALOG.length-1);assert.ok(!samples.some(f=>f.species_id==='real_170'));
  assert.notEqual(samples.find(f=>f.species_id==='sp_060').uid,s.fish_instances[0].uid);
  assert.deepEqual(s,before);s.settings.demo_showcase=false;assert.equal(Demo.showcaseSamples(s).length,0);assert.equal(E.canEnterRoom(s,'deep'),false);assert.equal(E.canExplore(s,'deep'),false);

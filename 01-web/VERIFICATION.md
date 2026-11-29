@@ -1,4 +1,8 @@
-# 検証記録｜Web 2.21
+# 検証記録｜Web 2.21まで
+
+> **2026-11-29追記：** このファイルの検証記録は **Web 2.21まで** です。Web 2.22以降の検証内容は、各リリースのレビュー文書（`EXPANSION_222_REVIEW.md`、`EXPANSION_223_REVIEW.md`、`REDESIGN_224_REVIEW.md`、`REDESIGN_225_REVIEW.md`、`REDESIGN_226_REVIEW.md`、`REDESIGN_227_REVIEW.md`、`REDESIGN_228_REVIEW.md`、`REDESIGN_229_REVIEW.md`）にそれぞれ「検証」の節として記載されています。探索バランスは `npm run balance:check`、CIの検証範囲は `.github/workflows/pages.yml` を参照してください。
+>
+> なお、当時の「実ファイルを使うアップグレードE2E」（旧2.4〜2.12のZIPと併用する試験）は、当時のSWキャッシュ名に固定されたリリース固有の試験だったため、2026-11-29に `tests/archive-retired/` へ退役させました。2.22〜2.29の実ブラウザ検証は各レビュー文書の記載どおりで、現行CIには `test:pages`・`test:webgl`・`test:backup` が載っています。
 
 ## 2.21.0 検証
 

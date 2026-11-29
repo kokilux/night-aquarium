@@ -9,7 +9,19 @@ import {prepareImport,MAX_IMPORT_BYTES} from './save-transfer.js';
 const ROOT=path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR=path.resolve(process.env.YORU_PREVIEW_DATA_DIR||path.join(ROOT,'preview-data'));
 const SAVE=path.join(DATA_DIR,'current.json'),PREVIOUS=path.join(DATA_DIR,'previous.json');
-const port=Number(process.env.PORT||3000),host=process.env.HOST||'0.0.0.0';
+const port=Number(process.env.PORT||3000),host=process.env.HOST||'127.0.0.1';
+// Loopback is the default so the workspace backup is never exposed to the
+// LAN. Set HOST=0.0.0.0 (or a specific interface) to share deliberately;
+// non-local Host headers are then rejected unless listed in
+// YORU_PREVIEW_HOSTS (comma separated, exact names or `*.example.com`).
+const extraHosts=(process.env.YORU_PREVIEW_HOSTS||'').split(',').map(s=>s.trim().toLowerCase()).filter(Boolean);
+function hostAllowed(header){
+ if(!header)return true; // HTTP/1.0 clients that omit Host are not a rebinding vector
+ const h=String(header).trim().toLowerCase();
+ const name=h.startsWith('[')?h.slice(1,h.indexOf(']')):h.split(':')[0];
+ if(name==='localhost'||name==='127.0.0.1'||name==='::1')return true;
+ return extraHosts.some(entry=>entry.startsWith('*.')?name.endsWith(entry.slice(1)):name===entry||h===entry);
+}
 const API='/__yoru/preview-save';
 const map=new Map([
  ['/','index.html'],['/index.html','index.html'],['/yoru-no-suizokukan.html','yoru-no-suizokukan.html'],
@@ -46,6 +58,7 @@ function applySave(res,body){
  return send(res,200,{exists:true,revision:next.revision,savedAt:next.savedAt});
 }
 const server=http.createServer((req,res)=>{
+ if(!hostAllowed(req.headers.host)){res.writeHead(403,{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}).end('Host not allowed');return;}
  const pathname=new URL(req.url,'http://preview.invalid').pathname;
  if(pathname===API){
   // Non-simple header + no CORS prevents another site from issuing an API
@@ -70,4 +83,7 @@ const server=http.createServer((req,res)=>{
   const data=fs.readFileSync(source);res.writeHead(200,{'Content-Type':types[path.extname(relative)]||'application/octet-stream','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(req.method==='HEAD'?undefined:data);
  }catch{res.writeHead(503,{'Cache-Control':'no-store'}).end('File not available');}
 });
-server.listen(port,host,()=>console.log(`Yoru preview listening on ${host}:${port}; private workspace backup: ${DATA_DIR}`));
+server.listen(port,host,()=>{
+ console.log(`Yoru preview listening on ${host}:${port}; private workspace backup: ${DATA_DIR}`);
+ if(host!=='127.0.0.1'&&host!=='localhost'&&host!=='::1'&&extraHosts.length===0)console.warn('WARNING: serving on a non-loopback interface without YORU_PREVIEW_HOSTS; external Host headers will be rejected with 403.');
+});

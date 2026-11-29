@@ -70,6 +70,18 @@ function validPending(p){
  if(p.type==='summary')return object(p.counts)&&Object.keys(p.counts).length>0&&Object.entries(p.counts).every(([key,n])=>PENDING_SUMMARY_TYPES.includes(key)&&integer(n,1,Number.MAX_SAFE_INTEGER));
  return optional(p.spot,x=>destinationIds.has(p.destination)&&validExplorationSpot(p.destination,x))&&optional(p.threshold,x=>integer(x,0,300))&&optional(p.result,x=>object(x)&&optional(x.id,safeId)&&optional(x.uid,safeId)&&optional(x.type,y=>text(y,60)));
 }
+function validBreedingTanks(tanks){
+ return listOf(tanks,t=>object(t)&&safeId(t.id)&&!!parseTankId(t.id)?.breeding&&parseTankId(t.id).habitat===t.habitat&&text(t.name,24)&&t.name.length>0&&t.name===t.name.trim(),E.MAX_BREEDING_TANKS)&&new Set(tanks.map(t=>t.id)).size===tanks.length;
+}
+function validTankViews(views,tanks=[]){
+ if(!object(views)||Object.keys(views).length>100)return false;
+ for(const [key,v] of Object.entries(views)){
+  if(!validTankId(key)||!object(v)||!Array.isArray(v.pages)||v.pages.length>1000||!optional(v.active,n=>integer(n,0,Math.max(0,v.pages.length-1))))return false;
+  if(parseTankId(key)?.breeding&&!tanks.some(t=>t.id===key))return false;
+  if(v.pages.some(pg=>!listOf(pg,safeId,E.MAX_DISPLAY_PER_PAGE)))return false;
+ }
+ return true;
+}
 function validState(s){
  if(!E.validSave(s)||!integer(s.next_fish_id)||!integer(s.materials)||!bool(s.started)||!optional(s.last_seen,stamp))return false;
  if(!listOf(s.fish_instances,validFish,MAX_SAVED_INSTANCES)||new Set(s.fish_instances.map(f=>f.uid)).size!==s.fish_instances.length)return false;
@@ -97,8 +109,7 @@ function validState(s){
  if(!listOf(s.events,x=>object(x),1000))return false;
  if(s.previous!==undefined&&(!object(s.previous)||!optional(s.previous.notice,bool)||!optional(s.previous.original,object)))return false;
  if(s.legacy!==undefined){const l=s.legacy;if(!object(l)||!optional(l.notice,bool)||!optional(l.original,object)||!optional(l.originalDiscovered,x=>integer(x))||!optional(l.officialMatched,x=>integer(x))||!optional(l.legacyInstances,x=>integer(x)))return false;}
- if(s.breeding_tanks!==undefined&&!listOf(s.breeding_tanks,t=>object(t)&&!!parseTankId(t.id)?.breeding&&parseTankId(t.id).habitat===t.habitat&&text(t.name||'',100),5))return false;
- if(s.tank_views!==undefined){if(!object(s.tank_views)||Object.keys(s.tank_views).length>100)return false;for(const [key,v] of Object.entries(s.tank_views)){if(!validTankId(key)||!object(v)||!Array.isArray(v.pages)||v.pages.length>1000||!integer(v.active||0,0,100000))return false;for(const pg of v.pages)if(!listOf(pg,safeId,20))return false;}}
+ if(!validBreedingTanks(s.breeding_tanks)||!validTankViews(s.tank_views,s.breeding_tanks))return false;
  return true;
 }
 
@@ -112,6 +123,9 @@ export function prepareImport(input,now=Date.now()){
   // untrusted file do not silently discard malformed collections instead.
   if(!optional(raw.pending,Array.isArray)||!optional(raw.events,Array.isArray)||!optional(raw.dex.stages_recorded,object)||!optional(raw.dex.synergies,Array.isArray)||!optional(raw.dex.moments,Array.isArray)||!optional(raw.dex.awards,Array.isArray))return {ok:false,reason:'format'};
   if(raw.pending&&(raw.pending.length>10_000||!raw.pending.every(validPending)))return {ok:false,reason:'format'};
+  // Missing collections belong to documented pre-2.14 saves. Present-but-invalid
+  // data must not be filtered, truncated or replaced by normalizeSave.
+  if(!optional(raw.breeding_tanks,validBreedingTanks)||!optional(raw.tank_views,v=>validTankViews(v,raw.breeding_tanks||[])))return {ok:false,reason:'format'};
   if(raw.tank&&(!optional(raw.tank.decor,Array.isArray)||!optional(raw.tank.inventory,Array.isArray)||!optional(raw.tank.quantities,object)||!optional(raw.tank.layouts,object)))return {ok:false,reason:'format'};
   if(!optional(raw.welcome_back,x=>x===null||object(x)))return {ok:false,reason:'format'};
   if(raw.daily&&!optional(raw.daily.fed_by_tank,object))return {ok:false,reason:'format'};

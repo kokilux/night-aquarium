@@ -41,7 +41,7 @@ export const roomWater=id=>ROOM_BY_ID[parseTankId(id)?.habitat||id]?.water||null
 export const isBreedingTankId=id=>typeof id==='string'&&id.startsWith('breed:');
 export function parseTankId(id){
  if(typeof id==='string'&&Object.prototype.hasOwnProperty.call(ROOM_BY_ID,id))return {id,habitat:id,breeding:false};
- if(isBreedingTankId(id)){const habitat=id.split(':')[1];if(ROOM_BY_ID[habitat])return {id,habitat,breeding:true};}
+ if(isBreedingTankId(id)){const habitat=id.split(':')[1];if(Object.prototype.hasOwnProperty.call(ROOM_BY_ID,habitat))return {id,habitat,breeding:true};}
  return null;
 }
 export const roomSupports=(id,water)=>roomWater(id)===water;

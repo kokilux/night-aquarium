@@ -14,6 +14,7 @@ import expansion228 from './data/expansion-216/curated-228.json' with {type:'jso
 import expansion229 from './data/expansion-216/curated-229.json' with {type:'json'};
 import previousRows from './catalog-data.json' with {type:'json'};
 import legacyRows from './legacy-catalog.json' with {type:'json'};
+import {compareDex} from './dex-order.js';
 
 export const AWARD_THRESHOLDS=[10,25,50,75,100,150,200,250,300];
 export const LIGHTS={moon:'月',warm:'暖色',blue:'青'};
@@ -124,7 +125,13 @@ export const DESTINATIONS=[
  {id:'estuary',name:'河口',en:'ESTUARY',time:10800000,demo:30000,unlock:0,subtitle:'海と川の出会う場所へ',color:'#6bb6b4'}
 ];
 export const RARITY={common:{name:'コモン',symbol:'●'},rare:{name:'レア',symbol:'◆'},epic:{name:'エピック',symbol:'✦'},legendary:{name:'レジェンダリー',symbol:'⬟'},mythic:{name:'ミシック',symbol:'✺'}};
-export const CATALOG=[...rows,...expansion,...reviewed,...deepEstuary,...expansion219,...expansion220,...expansion222,...expansion223,...expansion224,...expansion226,...expansion228,...expansion229];
+const sourceCatalog=[...rows,...expansion,...reviewed,...deepEstuary,...expansion219,...expansion220,...expansion222,...expansion223,...expansion224,...expansion226,...expansion228,...expansion229];
+const dexNumbers=new Map([...sourceCatalog].sort(compareDex).map((sp,i)=>[sp.id,i+1]));
+// Keep source iteration order: exploration pools and seeded gameplay must not
+// change with a presentation-only reorder. Never mutate the historical JSON.
+// number is the current dex number; sourceNumber is provenance, never a save ID.
+export const CATALOG=sourceCatalog.map(sp=>({...sp,sourceNumber:sp.number,number:dexNumbers.get(sp.id)}));
+export const DEX_CATALOG=[...CATALOG].sort(compareDex);
 export const OFFICIAL_BY_ID=Object.fromEntries(CATALOG.map(s=>[s.id,s]));
 // Only active exhibit animals are in BY_ID. Old identities remain in saves,
 // but cannot accidentally grow, breed, be re-identified or appear on display.

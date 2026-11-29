@@ -17,7 +17,8 @@ test('the catalogue has unique accepted, documented real species and no evolutio
  const taxonomy=read('data/gbif-taxonomy-2026-11-03.json'),refs=read('data/species-reference-extracts-2026-11-03.json');
  assert.equal(CATALOG.length,296);assert.equal(EVOLUTIONS.length,0);assert.equal(CATALOG.filter(s=>s.kind==='environment').length,14);assert.equal(CATALOG.filter(s=>s.kind==='basic').length,282);
  for(const field of ['id','scientific','name','number'])assert.equal(new Set(CATALOG.map(s=>s[field])).size,CATALOG.length,field);
- assert.deepEqual(CATALOG.map(s=>s.number),Array.from({length:CATALOG.length},(_,i)=>i+1));
+ assert.deepEqual(CATALOG.map(s=>s.number).sort((a,b)=>a-b),Array.from({length:CATALOG.length},(_,i)=>i+1));
+ assert.deepEqual(CATALOG.map(s=>s.sourceNumber),Array.from({length:CATALOG.length},(_,i)=>i+1));
  const staged=read('data/expansion-216/evidence.json');for(const s of CATALOG){const info=staged.find(x=>x.scientific===s.scientific);const t=taxonomy[s.scientific]||info?.taxonomy,r=refs[s.scientific]||(info?{usable:!!info.environment}:null);assert.ok(t&&r?.usable,s.name);assert.deepEqual([t.canonicalName,t.status,t.rank,t.matchType],[s.scientific,'ACCEPTED','SPECIES','EXACT']);assert.match(s.referenceUrl,/^https?:\/\//);assert.match(s.taxonomyUrl,/^https:\/\/www.gbif.org\/species\//);assert.ok(s.natural&&s.feature&&s.motionLabel);assert.ok(MOTION_KEYS.includes(s.motion),`${s.name}: missing motion ${s.motion}`);assert.equal(idFor(s.number),s.id);assert.equal(idOfScientific(s.scientific),s.id);}
 });
 

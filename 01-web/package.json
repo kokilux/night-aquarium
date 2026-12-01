@@ -21,7 +21,7 @@
     "care:docs": "node tools/generate-real-docs.mjs",
     "test:pwa": "node tools/run-browser-suite.mjs service-worker.e2e.cjs",
     "test:portable": "node tools/run-browser-suite.mjs portable-save.e2e.cjs",
-    "test:ui": "node tools/run-browser-suite.mjs collection-progression.e2e.cjs responsive-ui.e2e.cjs",
+    "test:ui": "node tools/run-browser-suite.mjs collection-progression.e2e.cjs reward-navigation.e2e.cjs responsive-ui.e2e.cjs",
     "test:migration": "node tools/run-browser-suite.mjs supported-upgrade.e2e.cjs"
   },
   "keywords": [],

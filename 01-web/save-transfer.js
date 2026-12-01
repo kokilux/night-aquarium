@@ -13,7 +13,7 @@ import {LAYOUT_BOUNDS,validLayoutScope,validDecorSlot} from './decor-layout.js';
 export const MAX_IMPORT_BYTES=5*1024*1024;
 // Room enough for the current exhibit animals plus environment species and
 // archived old individuals with their retired IDs.
-export const MAX_SAVED_INSTANCES=4096;
+export const MAX_SAVED_INSTANCES=E.MAX_SAVED_INSTANCES;
 const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const finite=(n,min=-1e15,max=1e15)=>typeof n==='number'&&Number.isFinite(n)&&n>=min&&n<=max;
 const integer=(n,min=0,max=1e9)=>finite(n,min,max)&&Number.isInteger(n);
@@ -109,7 +109,7 @@ function validState(s){
  if(!object(settings)||['demo','bgm','sfx','colorblind','demo_showcase'].some(k=>!bool(settings[k]))||!['soft','normal','bright'].includes(settings.brightness)||!['normal','large','larger'].includes(settings.text_size))return false;
  if(!object(s.tutorial)||['explore','discover','pet'].some(k=>!bool(s.tutorial[k])))return false;
  if(!object(s.breeding)||!bool(s.breeding.partnerGiftUsed)||!object(s.breeding.timers))return false;
- if(Object.entries(s.breeding.timers).some(([key,t])=>!text(key,500)||!object(t)||!safeId(t.male)||!safeId(t.female)||!stamp(t.next_at)||!finite(t.interval,1)||!bool(t.demo)||!optional(t.last_result,x=>x===null||['birth','rest','hungry','full','tank_full'].includes(x))))return false;
+ if(Object.entries(s.breeding.timers).some(([key,t])=>!text(key,500)||!object(t)||!safeId(t.male)||!safeId(t.female)||!stamp(t.next_at)||!finite(t.interval,1)||!bool(t.demo)||!optional(t.last_result,x=>x===null||['birth','rest','hungry','full','tank_full','capacity'].includes(x))))return false;
  if(!listOf(s.pending,validPending,MAX_PENDING_EVENTS))return false;
  if(!listOf(s.events,x=>object(x),1000))return false;
  if(s.previous!==undefined&&(!object(s.previous)||!optional(s.previous.notice,bool)||!optional(s.previous.original,object)))return false;

@@ -37,6 +37,17 @@ export function filterCatalog(state,{biome='すべて',status='all',query='',siz
  });
 }
 
+// Keep display numbers fixed. "Found" means the order recorded in the dex,
+// not merely found-first followed by number order. Never mutate catalog arrays.
+export function sortCatalog(state,species,order='number'){
+ if(order==='name')return [...species].sort((a,b)=>a.name.localeCompare(b.name,'ja')||a.number-b.number);
+ if(order==='found'){
+  const discovered=new Map();for(const id of state.dex.discovered)if(!discovered.has(id))discovered.set(id,discovered.size);
+  return [...species].sort((a,b)=>(discovered.get(a.id)??Infinity)-(discovered.get(b.id)??Infinity)||a.number-b.number);
+ }
+ return [...species].sort((a,b)=>a.number-b.number);
+}
+
 // Each gallery has one independent tank; water is an exhibit property, not a switch.
 export function defaultWater(state,room){return roomWater(room)||'marine';}
 
@@ -50,9 +61,9 @@ export function nextSuggestion(state,now=Date.now()){
  const groups=new Map();
  for(const fish of state.fish_instances){
   const sp=BY_ID[fish.species_id],room=E.displayRoom(fish);if(!sp||sp.kind==='environment'||fish.placed===false||!E.canEnterRoom(state,room)||E.satietyAt(fish,now)>=20)continue;
-  const water=E.waterGroup(sp),section=null,key=E.tankKey(room,water),remaining=E.feedRemaining(state,room,water);if(!remaining)continue;
-  if(!groups.has(key))groups.set(key,{kind:'care',room,water,section,count:0,remaining,lowest:100});
-  const group=groups.get(key);group.count++;group.lowest=Math.min(group.lowest,E.satietyAt(fish,now));
+  const water=E.tankDefinition(state,room)?.water||E.waterGroup(sp),section=null,key=E.tankKey(room,water),remaining=E.feedRemaining(state,room,water);if(!remaining)continue;
+  if(!groups.has(key))groups.set(key,{kind:'care',room,water,section,count:0,remaining,lowest:100,uid:fish.uid});
+  const group=groups.get(key),satiety=E.satietyAt(fish,now);group.count++;if(satiety<group.lowest){group.lowest=satiety;group.uid=fish.uid;}
  }
  const needs=[...groups.values()].sort((a,b)=>b.count-a.count||a.lowest-b.lowest||ROOMS.findIndex(x=>x.id===a.room)-ROOMS.findIndex(x=>x.id===b.room));
  if(needs.length)return needs[0];

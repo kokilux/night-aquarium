@@ -10,9 +10,13 @@ export const PREVIOUS_SAVE_KEY='yoru_aquarium_save_v4';
 export const LEGACY_SAVE_KEY='yoru_aquarium_save_v3';
 export const SCHEMA=3;
 export const MAX_PER_SPECIES=6;
+// Includes archived individuals and environment species. The engine and JSON
+// validator must share this boundary: never write a save we cannot reload.
+export const MAX_SAVED_INSTANCES=4096;
+export function hasInstanceCapacity(s){return s.fish_instances.length<MAX_SAVED_INSTANCES;}
 export const MAX_DISPLAY_PER_PAGE=20;
 export const MAX_BREEDING_TANKS=5;
-// Historical IDs remain in the save but do not count towards the real 200.
+// Historical IDs remain in the save but do not count towards the current catalog.
 export function currentDiscoveredCount(s){return new Set((s.dex?.discovered||[]).filter(id=>!!OFFICIAL_BY_ID[id])).size;}
 export function archivedInstances(s){return (s.fish_instances||[]).filter(f=>!OFFICIAL_BY_ID[f.species_id]);}
 export function archivedDiscoveryCount(s){return new Set((s.dex?.discovered||[]).filter(id=>!OFFICIAL_BY_ID[id])).size;}
@@ -169,6 +173,7 @@ export function placementCheck(s,f,room){
 }
 export function discoveryRoom(s,sp){return compatibleRooms(sp).find(id=>canEnterRoom(s,id))||preferredRoom(sp);}
 function createInstance(s,sp,origin,now,rng,room,options={}){
+ if(!hasInstanceCapacity(s))return null;
  s.next_fish_id=(s.next_fish_id||0)+1;
  const same=s.fish_instances.filter(f=>f.species_id===sp.id);
  const sex=sp.kind==='environment'?null:(options.sex||((same.length===1&&origin!=='birth')?(same[0].sex==='male'?'female':'male'):(rng()<.5?'male':'female')));
@@ -177,11 +182,13 @@ function createInstance(s,sp,origin,now,rng,room,options={}){
  if(options.parents)f.parents=[...options.parents];
  s.fish_instances.push(f);ensureTankViews(s);recordStage(s,f,now);return f;
 }
-export function discover(s,id,origin='explore',now=Date.now(),rng=Math.random,room=null){if(!parseTankId(room))room=discoveryRoom(s,OFFICIAL_BY_ID[id]);
+export function discover(s,id,origin='explore',now=Date.now(),rng=Math.random,room=null){
  const sp=OFFICIAL_BY_ID[id];if(!sp)return {ok:false,reason:'unknown'};
+ if(!parseTankId(room))room=discoveryRoom(s,sp);
  const known=s.dex.discovered.includes(id),same=s.fish_instances.filter(f=>f.species_id===id);
  if(known&&((sp.kind==='environment'&&same.length>0)||same.length>=MAX_PER_SPECIES)){s.materials++;logEvent(s,'duplicate_converted',{species_id:id,origin},now);return {ok:true,type:'duplicate',id};}
  const f=createInstance(s,sp,origin,now,rng,room);
+ if(!f){s.materials++;logEvent(s,'capacity_converted',{species_id:id,origin},now);return {ok:true,type:'material',amount:1,reason:'capacity'};}
  if(!known){s.dex.discovered.push(id);logEvent(s,'dex_register',{species_id:id,count:currentDiscoveredCount(s)},now);}
  syncSynergy(s);s.tutorial.discover=true;logEvent(s,'fish_obtained',{species_id:id,origin,uid:f.uid},now);
  if(!known)for(const threshold of AWARD_THRESHOLDS.filter(n=>n<=CATALOG.length))if(currentDiscoveredCount(s)>=threshold&&!s.dex.awards.includes(threshold)){
@@ -194,6 +201,7 @@ export function discover(s,id,origin='explore',now=Date.now(),rng=Math.random,ro
 export function demoAdopt(s,id,room,now=Date.now(),rng=Math.random){
  if(!demoEnabled(s)||s.settings.demo_showcase===false||!OFFICIAL_BY_ID[id]||!canEnterRoom(s,room)||!isCompatibleTank(OFFICIAL_BY_ID[id],room,s))return {ok:false,reason:'unavailable'};
  if(s.fish_instances.some(f=>f.species_id===id))return {ok:false,reason:'owned'};
+ if(!hasInstanceCapacity(s))return {ok:false,reason:'capacity'};
  return discover(s,id,'demo_adopt',now,rng,room);
 }
 export const ENV_ANEMONE=idOfScientific('Entacmaea quadricolor');
@@ -315,7 +323,7 @@ export function renameFish(s,uid,value,now=Date.now()){
 }
 export function partnerCost(s,uid){const f=s.fish_instances.find(x=>x.uid===uid),sp=f&&BY_ID[f.species_id];if(!f||!sp||sp.kind==='environment'||f.placed===false||s.fish_instances.filter(x=>x.species_id===f.species_id).length!==1)return null;return s.breeding.partnerGiftUsed?1:0;}
 export function invitePartner(s,uid,now=Date.now(),rng=Math.random){
- const f=s.fish_instances.find(x=>x.uid===uid),cost=partnerCost(s,uid);if(cost===null)return {ok:false,reason:'unavailable'};if(s.materials<cost)return {ok:false,reason:'materials'};
+ const f=s.fish_instances.find(x=>x.uid===uid),cost=partnerCost(s,uid);if(cost===null)return {ok:false,reason:'unavailable'};if(!hasInstanceCapacity(s))return {ok:false,reason:'capacity'};if(s.materials<cost)return {ok:false,reason:'materials'};
  s.materials-=cost;s.breeding.partnerGiftUsed=true;const sp=BY_ID[f.species_id],mate=createInstance(s,sp,'partner',now,rng,f.room,{sex:f.sex==='male'?'female':'male'});
  note(f,'お相手を迎えた',now);logEvent(s,'partner_invited',{species_id:sp.id,uid:mate.uid,cost},now);return {ok:true,uid:mate.uid};
 }
@@ -340,6 +348,7 @@ export function breedingStatus(s,room,water,now=Date.now(),section=null){
   const matureM=males.filter(f=>(f.growth||0)>=40),matureF=females.filter(f=>(f.growth||0)>=40);
   let reason='ready';
   if(globalCount>=MAX_PER_SPECIES)reason='full';
+  else if(!hasInstanceCapacity(s))reason='capacity';
   else if(all.length<2)reason='partner';
   else if(!males.length||!females.length)reason='sex';
   else if(!matureM.length||!matureF.length)reason='growth';
@@ -358,6 +367,7 @@ export function refreshBreeding(s,now=Date.now(),rng=Math.random){
   let attempts=0;while(timer.next_at<=now&&attempts<7){const at=timer.next_at;timer.next_at+=timer.interval;attempts++;changed=true;
    const count=s.fish_instances.filter(f=>f.species_id===pair.male.species_id).length;
    if(count>=MAX_PER_SPECIES){timer.last_result='full';break;}
+   if(!hasInstanceCapacity(s)){timer.last_result='capacity';break;}
    if(satietyAt(pair.male,at)<20||satietyAt(pair.female,at)<20){timer.last_result='hungry';continue;}
    if(rng()<BREED_CHANCE){const sp=BY_ID[pair.male.species_id],child=createInstance(s,sp,'birth',at,rng,pair.male.room,{parents:[pair.male.uid,pair.female.uid]});
     timer.last_result='birth';note(pair.male,'赤ちゃんが生まれた',at);note(pair.female,'赤ちゃんが生まれた',at);
@@ -371,7 +381,16 @@ export function refreshBreeding(s,now=Date.now(),rng=Math.random){
 export function skipBreedCheck(s,key,now=Date.now(),rng=Math.random){const timer=s.breeding?.timers?.[key];if(!timer||!timer.demo||!demoEnabled(s))return false;timer.next_at=now;refreshBreeding(s,now,rng);return true;}
 export function demoGrow(s,uid,now=Date.now()){const f=s.fish_instances.find(x=>x.uid===uid);if(!demoEnabled(s)||!f||!BY_ID[f.species_id]||BY_ID[f.species_id].kind==='environment')return false;f.growth=Math.max(f.growth,40);recordStage(s,f,now);return true;}
 export function pet(s,uid,now=Date.now()){nextDaily(s,now);const f=s.fish_instances.find(f=>f.uid===uid);if(!f||!BY_ID[f.species_id])return {ok:false,reason:'missing'};if(s.daily.pet_count>=10)return {ok:false,reason:'limit'};s.daily.pet_count++;f.affinity=(f.affinity||0)+1;s.tutorial.pet=true;logEvent(s,'pet',{species_id:f.species_id},now);return {ok:true,affinity:f.affinity};}
-export function todayFish(s,now=Date.now(),rng=Math.random){nextDaily(s,now);if(!s.tutorial.discover)return {ok:false,reason:'first'};if(s.daily.today_fish_claimed)return {ok:false,reason:'claimed'};const allowed=ROOMS.filter(r=>canEnterRoom(s,r.id)).flatMap(r=>r.biomes);const pool=CATALOG.filter(x=>x.kind!=='evolution'&&allowed.includes(x.biome)).map(x=>x.id);const id=weightedPick(pool,rng);s.daily.today_fish_claimed=true;const result=discover(s,id,'today',now,rng,discoveryRoom(s,BY_ID[id]));queuePending(s,{type:'today',result},{front:true});logEvent(s,'today_fish_claim',{species_id:id},now);return result;}
+export function todayFish(s,now=Date.now(),rng=Math.random){
+ nextDaily(s,now);if(!s.tutorial.discover)return {ok:false,reason:'first'};if(s.daily.today_fish_claimed)return {ok:false,reason:'claimed'};
+ const allowed=new Set(availableRooms(s).map(r=>r.id));
+ const pool=CATALOG.filter(sp=>sp.kind!=='evolution'&&compatibleRooms(sp).some(room=>allowed.has(room))).map(sp=>sp.id);
+ // A supported old save may contain only archived species. Give it a coastal
+ // starting resident rather than drawing undefined and consuming a failed gift.
+ const id=pool.length?weightedPick(pool,rng):FIRST_EXPLORATION_SPECIES;
+ const result=discover(s,id,'today',now,rng);if(!result.ok)return result;
+ s.daily.today_fish_claimed=true;queuePending(s,{type:'today',result},{front:true});logEvent(s,'today_fish_claim',{species_id:id},now);return result;
+}
 export function useMaterial(s,uid,now=Date.now()){const f=s.fish_instances.find(x=>x.uid===uid);if(!f||!BY_ID[f.species_id]||s.materials<1)return {ok:false};if(f.growth>=100)return {ok:false,reason:'max'};s.materials--;f.growth=clamp(f.growth+10,0,100);recordStage(s,f,now);logEvent(s,'growth_material',{species_id:f.species_id},now);return {ok:true};}
 // One source of truth for both the evolution decision and the player-facing
 // checklist. Multi-light rules use this individual's history; a single light
